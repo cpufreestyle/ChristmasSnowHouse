@@ -169,6 +169,7 @@ public class ChristmasWorld : MonoBehaviour
             var instance = Instantiate(model, treeRoot.transform);
             instance.name = "AI Christmas Tree";
             FitModel(instance, 1.68f);
+            ApplyStylizedMaterials(instance);
             Debug.Log("TREE_MODEL loaded from Resources/ChristmasTree");
             return;
         }
@@ -194,6 +195,35 @@ public class ChristmasWorld : MonoBehaviour
 
         Vector3 delta = new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
         instance.transform.position += delta;
+    }
+
+    /// <summary>
+    /// Replaces imported PBR materials with an unlit textured look so the AI tree
+    /// matches the flat, toy-like lighting of the rest of the scene.
+    /// </summary>
+    private static void ApplyStylizedMaterials(GameObject instance)
+    {
+        var shader = Shader.Find("Unlit/Texture");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader == null) return;
+
+        var renderers = instance.GetComponentsInChildren<Renderer>();
+        foreach (var renderer in renderers)
+        {
+            var materials = renderer.materials;
+            for (int i = 0; i < materials.Length; i++)
+            {
+                var source = materials[i];
+                var stylized = new Material(shader);
+                if (source != null && source.mainTexture != null)
+                {
+                    stylized.mainTexture = source.mainTexture;
+                }
+                stylized.color = new Color(1.02f, 1.02f, 1.02f, 1f);
+                materials[i] = stylized;
+            }
+            renderer.materials = materials;
+        }
     }
 
     private void BuildProceduralTree(Transform tree)
