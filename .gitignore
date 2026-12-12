@@ -1,0 +1,47 @@
+# Gradle files
+.gradle/
+build/
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Log/OS Files
+*.log
+.DS_Store
+
+# Android Studio generated files and folders
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+output.json
+
+# IntelliJ
+*.iml
+.idea/
+misc.xml
+deploymentTargetDropDown.xml
+render.experimental.xml
+
+# Keystore files
+*.jks
+*.keystore
+
+# Google Services (e.g. APIs or Firebase)
+google-services.json
+
+# Android Profiling
+*.hprof
+
+# Unity project (christmas-xr)
+christmas-xr/[Ll]ibrary/
+christmas-xr/[Tt]emp/
+christmas-xr/[Oo]bj/
+christmas-xr/[Bb]uild/
+christmas-xr/[Bb]uilds/
+christmas-xr/[Ll]ogs/
+christmas-xr/[Uu]ser[Ss]ettings/
+christmas-xr/[Mm]emoryCaptures/
+christmas-xr/*.csproj
+christmas-xr/*.sln
+christmas-xr/*.user
