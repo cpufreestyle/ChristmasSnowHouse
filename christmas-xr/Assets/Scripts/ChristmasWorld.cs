@@ -159,9 +159,45 @@ public class ChristmasWorld : MonoBehaviour
 
     private void BuildTree()
     {
-        var tree = new GameObject("Christmas Tree");
-        tree.transform.position = new Vector3(0f, 0f, 1.7f);
+        var treeRoot = new GameObject("Christmas Tree");
+        treeRoot.transform.position = new Vector3(0f, 0f, 1.7f);
 
+        // Prefer the AI generated tree (V2Fun) when it was imported into Resources.
+        var model = Resources.Load<GameObject>("ChristmasTree");
+        if (model != null)
+        {
+            var instance = Instantiate(model, treeRoot.transform);
+            instance.name = "AI Christmas Tree";
+            FitModel(instance, 1.68f);
+            Debug.Log("TREE_MODEL loaded from Resources/ChristmasTree");
+            return;
+        }
+
+        Debug.Log("TREE_MODEL fallback to procedural tree");
+        BuildProceduralTree(treeRoot.transform);
+    }
+
+    /// <summary>Scales the imported model to a target height and puts its base on the ground.</summary>
+    private static void FitModel(GameObject instance, float targetHeight)
+    {
+        var renderers = instance.GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0) return;
+
+        var bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+
+        float scale = targetHeight / Mathf.Max(0.001f, bounds.size.y);
+        instance.transform.localScale = Vector3.one * scale;
+
+        bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+
+        Vector3 delta = new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
+        instance.transform.position += delta;
+    }
+
+    private void BuildProceduralTree(Transform tree)
+    {
         var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         trunk.name = "Trunk";
         trunk.transform.SetParent(tree.transform, false);
@@ -183,7 +219,7 @@ public class ChristmasWorld : MonoBehaviour
         for (int i = 0; i < tierRadii.Length; i++)
         {
             var tier = new GameObject("Tier " + (i + 1));
-            tier.transform.SetParent(tree.transform, false);
+            tier.transform.SetParent(tree, false);
             tier.transform.localPosition = new Vector3(0f, tierCenters[i], 0f);
             var filter = tier.AddComponent<MeshFilter>();
             filter.sharedMesh = CreateConeMesh(tierRadii[i], tierHeights[i], 28);
@@ -199,7 +235,7 @@ public class ChristmasWorld : MonoBehaviour
             for (int i = 0; i < ornamentColors.Length; i++)
             {
                 var ornament = new GameObject("Ornament");
-                ornament.transform.SetParent(tree.transform, false);
+                ornament.transform.SetParent(tree, false);
                 float angle = i * 90f + tier * 33f;
                 float radius = tierRadii[tier] * 0.68f;
                 float rad = angle * Mathf.Deg2Rad;
@@ -216,7 +252,7 @@ public class ChristmasWorld : MonoBehaviour
         }
 
         var starObject = new GameObject("Star");
-        starObject.transform.SetParent(tree.transform, false);
+        starObject.transform.SetParent(tree, false);
         starObject.transform.localPosition = new Vector3(0f, 1.72f, 0f);
         var starFilter = starObject.AddComponent<MeshFilter>();
         starFilter.sharedMesh = sphereMesh;
