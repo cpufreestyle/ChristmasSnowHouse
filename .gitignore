@@ -45,3 +45,11 @@ christmas-xr/[Mm]emoryCaptures/
 christmas-xr/*.csproj
 christmas-xr/*.sln
 christmas-xr/*.user
+
+# Local model sources, temporary captures and generated deliverables
+/logs/
+/release/
+/.cache/
+__pycache__/
+.env
+.env.*
