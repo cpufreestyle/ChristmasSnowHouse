@@ -29,7 +29,51 @@ private fun Entity.pose(p:Vector3, scale:Float=1f, yaw:Float=0f, tilt:Float=0f) 
     }
 }
 private fun Entity.hide() = pose(Vector3(0f,-10f,0f),.001f)
-private class Catcher(val star:Entity,val beads:List<Entity>, val links:List<Entity>) {
+private val fingertips=intArrayOf(5,10,15,20,25)
+private class Catcher(val star:Entity,val tips:List<Entity>,val halos:List<Entity>,
+                      val trail:List<Entity>,val sparks:List<Entity>) {
+    private val samples=Array(trail.size){Vector3.ZERO}
+    private var sampled=-1f
+    fun clearHand(){
+        tips.forEach { it.hide() }
+        halos.forEach { it.hide() }
+        trail.forEach { it.hide() }
+        sampled=-1f
+    }
+    fun lightHand(pose:HandPose?,t:Float,yaw:Float){
+        val joints=pose?.handJoints
+        val index=joints?.getOrNull(10)?.position
+        if(index==null){clearHand();return}
+        tips.forEachIndexed { i,tip ->
+            val p=joints.getOrNull(fingertips[i])?.position
+            if(p==null){
+                tip.hide()
+                halos.getOrNull(i)?.hide()
+            }else{
+                tip.pose(p,if(i<2) .74f else .37f)
+                halos.getOrNull(i)?.components?.get(TransformComponent::class.java)?.apply {
+                    setPosition(p)
+                    val r=if(held) .021f else .014f
+                    setScaleVector(Vector3(r,r,r))
+                    setEulerAngles(EulerAngles(90f,yaw,0f))
+                }
+            }
+        }
+        // Sample by time so the trail length is independent of display refresh rate.
+        if(sampled<0 || t-sampled>.15f || Vector3.distance(index,samples[0])>.14f){
+            samples.fill(index)
+            sampled=t
+        }else if(t-sampled>=.032f){
+            for(i in samples.lastIndex downTo 1)samples[i]=samples[i-1]
+            samples[0]=index
+            sampled=t
+        }
+        trail.forEachIndexed { i,spark ->
+            val p=samples[i]
+            if(Vector3.distance(p,index)<.007f)spark.hide()
+            else spark.pose(p+Vector3.UP*(.002f*sin(13*t+i*2f)),.43f*(1f-i.toFloat()/trail.size))
+        }
+    }
     var closed=false
     var held=false
     var grab=Vector3.ZERO
@@ -50,6 +94,9 @@ class ChristmasScene(private val context:android.content.Context) {
     private lateinit var fountain:Entity
     private lateinit var shadow:Entity
     private lateinit var carriageShadow:Entity
+    private lateinit var cabinShadow:Entity
+    private lateinit var pineShadow:Entity
+    private lateinit var keyLight:Entity
     private lateinit var pool:Entity
     private lateinit var lamp:Entity
     private lateinit var forge:Entity
@@ -78,7 +125,7 @@ class ChristmasScene(private val context:android.content.Context) {
         pool.pose(base+Vector3.UP*(-.028f),max(.001f,1.25f*track),deg)
         val spot=base+offset(.89f*sin(theta)*track,-.013f,.89f*cos(theta)*track,a)
         carriageShadow.pose(spot,max(.001f,.29f*track),deg)
-        lamp.pose(spot+offset(.204f*cos(theta),.011f,-.204f*sin(theta),a),max(.001f,.213f*track*(1f+surge)),deg)
+        lamp.pose(spot+offset(.204f*track*cos(theta),.011f,-.204f*track*sin(theta),a),max(.001f,.213f*track*(1f+surge)),deg)
         val ageBot=if(unlock[4]<0f)-1f else t-unlock[4]
         if(ageBot<0f){
             robot.hide();forge.hide();shadow.hide()
@@ -86,13 +133,13 @@ class ChristmasScene(private val context:android.content.Context) {
             val fly=ease(ageBot/1.63f)
             val land=ease((ageBot-5.44f)/1.12f)
             val float=sin(t*4f)
-            val dock=base+offset(-.72f,.058f*abs(float),.29f,a)
+            val dock=base+offset(-.66f,.014f,.25f,a)
             val middle=home+offset(-.29f,-.407f+.017f*float,-1.72f,a)
             val point=Vector3.lerp(Vector3.lerp(base+offset(.29f,0f,.365f,a),middle,fly),dock,land)
             val size=(.49f-.108f*land)*ease(ageBot/.68f)
             val wobble=sin(t*2f)
-            robot.pose(point,max(.001f,size),deg+land*22f+10f*wobble,land*7f*float)
-            shadow.pose(base+offset(-.72f,-.018f,.29f,a),max(.001f,.225f*land),deg)
+            robot.pose(point,max(.001f,size),deg+land*22f+(10f-7f*land)*wobble,land*(1-land)*7f*float)
+            shadow.pose(dock-Vector3.UP*.003f,max(.001f,.205f*land),deg)
             forge.pose(point+offset(0f,size*.49f,-.19f,a),max(.001f,size*2.39f*(1-land)),deg,ageBot*73f)
             pieces.forEachIndexed { i,part ->
                 val thetaPart=i*2.4f+ageBot*1.9f
@@ -115,7 +162,8 @@ class ChristmasScene(private val context:android.content.Context) {
             val p=if(hero) home+offset(0f,-.044f+.012f*sin(t*3)-.31f*up,-.88f+.1f*up,a)
                 else base+offset((i-3)*.29f,-.038f+.022f*sin(t*2+i),.32f+.045f*abs(i-3),a)
             val size=max(.001f,(if(hero).275f else .149f)*(1-gone))
-            val turn=deg+13f*sin(t*1.3f+i)+(if(hero && age in 0f.. .3f)9f*sin(age*65) else 0f)
+            val sway=if(hero) 17f+4f*sin(t*1.3f) else 13f*sin(t*1.3f+i)
+            val turn=deg+sway+(if(hero && age in 0f.. .3f)9f*sin(age*65) else 0f)
             box.pose(p,size,turn)
             lid.pose(p+offset(.54f*up,.468f*size+.46f*up+.26f*sin(3.14159f*up),-.09f*up,a),max(.001f,size*(1-ease((up-.53f)/.47f))),turn+180*up,-175f*up)
         }
@@ -125,6 +173,8 @@ class ChristmasScene(private val context:android.content.Context) {
     private val roots=mutableListOf<Entity>()
     private val players=mutableListOf<Catcher>()
     private lateinit var snow:Entity
+    private lateinit var snowDust:List<Entity>
+    private lateinit var sledTrail:List<Entity>
     // Three independent world anchors. All lie in front of the original seated pose.
     private lateinit var express:Entity
     private lateinit var bell:Entity
@@ -391,9 +441,30 @@ class ChristmasScene(private val context:android.content.Context) {
             return e
         }
         fun mat(r:Float,g:Float,b:Float)=UnlitMaterial.create().apply { setBaseColor(Color4(r,g,b,1f)) }
+        keyLight=attach(Entity().apply {
+            components.set(DirectionalLightComponent(Color4(1f,.78f,.55f,1f),820f,true))
+        })
+        val reflections=attach(Entity())
+        reflections.pose(Vector3.ZERO)
+        TextureResource.load("winter.ktx",LoadType.FROM_ASSETS).use { texture ->
+            val source=ImageBasedLightSource.Single(texture)
+            reflections.components.set(ImageBasedLightComponent(source,8.5f))
+            reflections.components.set(StageEnvironmentLightingComponent(source,4f))
+        }
+        fun shade(node:Entity,metal:Boolean) {
+            if(node.components[ModelComponent::class.java]!=null){
+                node.components.set(DynamicShadowComponent(true,true,false))
+                if(metal)node.components.set(ImageBasedLightReceiverComponent(reflections))
+                else node.components.set(EnvironmentLightingSettingsComponent(.38f))
+            }
+            node.getChildren().forEach { shade(it,metal) }
+        }
+        val metals=setOf("star","rail","clockwork")
+        val solids=metals+setOf("house","tree","village","sled","deer","train","parcel","bow")
         suspend fun model(name:String):Entity {
             val e=Entity()
             e.addChild(context.assets.open("$name.glb").use { Entity.loadSuspend(it,ModelFormat.GLTF) })
+            if(name in solids)shade(e,name in metals)
             yield()
             return e
         }
@@ -434,11 +505,16 @@ class ChristmasScene(private val context:android.content.Context) {
         island=Entity()
         val whale=Entity()
         val rig=context.assets.open("leviathan.glb").use { Entity.loadSuspend(it,ModelFormat.GLTF) }
+        shade(rig,false)
         whale.addChild(rig)
         whale.pose(Vector3(0f,-.372f,0f),.51f)
         island.addChild(whale)
         snow=model("village")
         island.addChild(snow)
+        cabinShadow=model("contact")
+        pineShadow=model("contact")
+        island.addChild(cabinShadow)
+        island.addChild(pineShadow)
         tree=model("tree")
         house=model("house")
         deer=model("deer")
@@ -458,19 +534,25 @@ class ChristmasScene(private val context:android.content.Context) {
         fountain=attach(model("streamers"))
         train=attach(model("train"))
         val pin=MeshResource.createSphere(.004f)
-        val gold=mat(1f,.75f,.22f)
-        val pearl=mat(1f,.96f,.79f)
-        val mint=mat(.24f,.96f,.92f)
+        val gold=mat(1f,.65f,.17f)
+        val pearl=mat(.91f,.94f,1f)
+        val mint=mat(.23f,.72f,.87f)
         repeat(64){ dots.add(attach(ModelEntity(pin,if(it%3==0)pearl else gold))) }
         teach.add(attach(model("teachL")))
         teach.add(attach(model("teachR")))
-        val wrist=MeshResource.createBox(Vector3(.00145f,.04f,.00145f),.001f)
-        repeat(2){ side ->
+        val champagne=mat(1f,.84f,.51f)
+        snowDust=List(26){i ->
+            ModelEntity(pin,if(i%3==0)pearl else champagne).also { snow.addChild(it) }
+        }
+        sledTrail=List(22){i -> attach(ModelEntity(pin,if(i%5==0)champagne else gold)) }
+        repeat(2){
             rings.add(attach(model("nimbus")))
             val star=attach(model("star"))
-            players.add(Catcher(star,List(30){ i ->
-                attach(ModelEntity(pin,if(i==5||i==10)pearl else if(side==0)mint else gold))
-            },List(25){attach(ModelEntity(wrist,if(side==0)mint else gold))}))
+            players.add(Catcher(star,
+                List(5){attach(ModelEntity(pin,champagne))},
+                List(2){attach(model("lamp"))},
+                List(7){attach(ModelEntity(pin,if(it%3==0)champagne else gold))},
+                List(4){attach(ModelEntity(pin,gold))}))
         }
         repeat(28) { i ->
             val u=i/28f
@@ -558,27 +640,8 @@ class ChristmasScene(private val context:android.content.Context) {
         val phase=t*(1.3f+.45f*wave)+i*2.5f
         val spawn=eye+offset(side*(.089f+.013f*wave*sin(phase)),-.085f+.012f*wave*cos(phase),-.53f+.016f*wave*sin(phase*.72f))
         val valid=pose!=null && pinch!=null && Vector3.distance(pinch.pinchPose.position,eye)<1.35f
-        g.beads.forEachIndexed { j,b ->
-            val joint=pose?.handJoints?.getOrNull(j)
-            if(j<26 && valid && joint!=null)b.pose(joint.position,if(j==5||j==10)1.11f else .57f)
-            else b.hide()
-        }
-        // Connect wrist to metacarpals and adjacent finger joints.
-        g.links.forEachIndexed { index,b ->
-            val j=index+1
-            val parent=when(j){1->0;2,6,11,16,21->1;else->j-1}
-            val child=pose?.handJoints?.getOrNull(j)?.position
-            val base=pose?.handJoints?.getOrNull(parent)?.position
-            if(valid && child!=null && base!=null && Vector3.distance(child,base) in .001f.. .19f) {
-                val d=(child-base).normalize()
-                val q=if(d.y<-.9999f) Quat(1f,0f,0f,0f) else Quat(d.z,0f,-d.x,1f+d.y).normalize()
-                b.components[TransformComponent::class.java]?.apply {
-                    setQuaternion(q)
-                    setPosition((child+base)*.5f)
-                    setScaleVector(Vector3(1f,Vector3.distance(child,base)/.04f,1f))
-                }
-            } else b.hide()
-        }
+        g.lightHand(if(valid && !ended)pose else null,t,yaw*57.29578f)
+        g.sparks.forEach { it.hide() }
         if(g.held && t-g.lastSeen>.18f) {
             round.drop(i)
             g.held=false
@@ -642,7 +705,26 @@ class ChristmasScene(private val context:android.content.Context) {
         g.star.pose(pos,scale,yaw*57.29578f+24f*sin(phase),sin(phase)*19f+u*360f)
         if(g.held || g.flying) repeat(4){ j ->
             val a=t*9+j*1.57f
-            g.beads[j+26].pose(pos+offset(.044f*cos(a),.044f*sin(a),.02f*sin(2*a)),.91f)
+            g.sparks[j].pose(pos+offset(.044f*cos(a),.044f*sin(a),.02f*sin(2*a)),.67f)
+        }
+    }
+    private fun winterLights(t:Float,body:Vector3,angle:Float){
+        // The bank slopes down toward the tail. Fade each mote at both ends of its rise.
+        snowDust.forEachIndexed { i,mote ->
+            val phase=(i*.618034f+t*(.31f+.037f*(i%4)))%1f
+            val x=-.34f+.59f*(i+.5f)/snowDust.size+.008f*sin(t*1.5f+i*4f)
+            val y=.044f-.285f*x-.115f+.053f*phase+.006f*sin(i*7f)
+            mote.pose(Vector3(x,y,.122f+.012f*sin(i*1.7f+t)),.001f+(.72f+.14f*(i%3))*sin(phase*3.14159f))
+        }
+        // Evaluate the same orbit slightly in the past, in the whale's moving frame.
+        fun path(time:Float)=body+offset(.58f*cos(time*2),.46f+.09f*sin(time*3),.33f*sin(time*2),angle)
+        sled.pose(path(t),max(.001f,.17f*growth(5,t)),angle*57.29578f+90f-t*114.59f)
+        sledTrail.forEachIndexed { i,spark ->
+            val u=(i+1f)/sledTrail.size
+            val past=t-.05f-.32f*u
+            val brightness=growth(5,past)*(1f-.82f*u)*(.92f+.18f*sin(6f*t+i*2.4f))
+            if(brightness<=0f)spark.hide()
+            else spark.pose(path(past)+Vector3.UP*(.006f*u*sin(i*3.7f+t*3f)-.012f*u*u),1.38f*brightness)
         }
     }
     fun tick() {
@@ -713,18 +795,29 @@ class ChristmasScene(private val context:android.content.Context) {
         val ageBox=if(opened<0f)-1f else t-opened
         toys(t,home,ageBox)
         val emerge=ease((ageBox-.63f)/2.58f)
+        keyLight.pose(home)
+        keyLight.components[TransformComponent::class.java]?.setEulerAngles(
+            EulerAngles(-47f,baseYaw*57.29578f-32f,0f))
         if(ageBox<3.21f){
             val leap=sin(emerge*3.14159f)
             val location=home+offset(.085f*sin(t*1.25f)*emerge,-.22f+.267f*emerge+.22f*leap+.078f*sin(t*1.76f)*emerge,-.84f-(1.14f+.09f*cos(t*1.3f))*emerge+.23f*leap,baseYaw)
             val degree=baseYaw*57.29578f
             island.pose(location,max(.001f,(1.12f+.055f*sin(t*1.3f))*emerge+.29f*leap),degree+18f*sin(t*.9f)*emerge,15f*leap+6f*cos(t*1.76f)*emerge)
             snow.hide()
+            sledTrail.forEach { it.hide() }
+            cabinShadow.hide()
+            pineShadow.hide()
             house.hide()
             deer.hide()
             tree.hide()
             sled.hide()
             plume.hide()
-            players.forEachIndexed { i,g -> g.star.hide();if(!ready || opened>=0f)rings[i].hide();g.links.forEach{it.hide()};g.beads.forEach{it.hide()} }
+            players.forEachIndexed { i,g ->
+                g.star.hide()
+                if(!ready || opened>=0f)rings[i].hide()
+                g.clearHand()
+                g.sparks.forEach { it.hide() }
+            }
             val pulse=ease((ageBox-.16f)/1.15f)
             nova.pose(home+offset(0f,0f,-.94f,baseYaw),.001f+.185f*sin(3.14159f*pulse),degree,90f*pulse)
             if(ageBox<0f)effect(6,t,0,110,home+offset(0f,0f,-.95f,baseYaw))
@@ -765,10 +858,13 @@ class ChristmasScene(private val context:android.content.Context) {
         val scale=1.12f+.055f*sin(swim*1.3f)+.067f*finish+.072f*bounce
         island.pose(body,scale,angle*57.29578f+14f*sin(swim*.9f),4f*cos(swim*1.76f)-8f*bounce)
         snow.pose(Vector3.ZERO,max(.001f,growth(1,t)))
+        // Follow the snow bank slope y = .044 - .285*x, just above its crest.
+        pineShadow.pose(Vector3(-.055f,.067f,0f),max(.001f,.085f*growth(1,t)),0f,-15.9f)
+        cabinShadow.pose(Vector3(-.214f,.112f,.01f),max(.001f,.095f*growth(2,t)),0f,-15.9f)
         tree.pose(Vector3(-.055f,.058f,0f),max(.001f,.372f*growth(1,t)))
         house.pose(Vector3(-.214f,.097f,.015f),max(.001f,.21f*growth(2,t)),20f)
         deer.pose(Vector3(.125f,.007f+.008f*abs(sin(4*t)),0f),max(.001f,.19f*growth(1,t)),12f)
-        sled.pose(body+offset(.58f*cos(t*2),.46f+.09f*sin(t*3),.33f*sin(t*2),angle),max(.001f,.17f*growth(5,t)),angle*57.29578f+90f-t*114.59f)
+        winterLights(t,body,angle)
 
         signals(t,home,ageBox)
         if(way.advance(t) { event,which,reward->award(event,which,reward,t) }) {
