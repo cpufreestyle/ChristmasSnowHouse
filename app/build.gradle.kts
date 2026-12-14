@@ -12,14 +12,20 @@ android {
         applicationId = "com.trae.pico.christmas"
         minSdk = 35
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters.add("arm64-v8a") }
+        ndk {
+            abiFilters.add("arm64-v8a")
+            if (providers.gradleProperty("emulator").orNull == "true") abiFilters.add("x86_64")
+        }
     }
 
     buildTypes {
+        debug {
+            if (providers.gradleProperty("routesPreview").orNull == "true") applicationIdSuffix = ".routes"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
