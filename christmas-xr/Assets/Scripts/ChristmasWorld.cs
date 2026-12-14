@@ -49,6 +49,11 @@ public class ChristmasWorld : MonoBehaviour
 
         var gaze = gameObject.AddComponent<GazeInteractor>();
         gaze.Initialize(EyeCamera, Hud);
+        var menu = gameObject.AddComponent<VrMenuController>();
+        menu.Initialize(EyeCamera, _font);
+        gaze.SetMenu(menu);
+        var dragger = gameObject.AddComponent<ToyHandDragger>();
+        gaze.SetDragger(dragger);
 
         GroupWorldObjects();
     }
@@ -322,8 +327,10 @@ public class ChristmasWorld : MonoBehaviour
             gift.transform.rotation = Quaternion.Euler(0f, -GiftAngles[i], 0f);
             SetColor(gift, giftColors[i]);
 
+            var toyPrefab = Resources.Load<GameObject>("Toys/toy_" + (i + 1));
             var component = gift.AddComponent<Gift>();
             component.Initialize(Wishes[i % Wishes.Length], giftColors[i]);
+            if (toyPrefab != null) component.AttachToy(toyPrefab, giftColors[i]);
 
             var ribbonA = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ribbonA.name = "Ribbon A";

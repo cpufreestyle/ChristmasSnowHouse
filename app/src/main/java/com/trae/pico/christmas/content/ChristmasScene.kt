@@ -32,6 +32,9 @@ class ChristmasScene {
         val material: UnlitMaterial,
         val wish: String,
         var opened: Boolean = false,
+        var toy: Entity? = null,
+        var toyHomeY: Float = 0f,
+        var toyReveal: Float = 0f,
     )
 
     private class SnowFlake(
@@ -87,6 +90,7 @@ class ChristmasScene {
         gift.opened = true
         gift.material.setBaseColor(Color4(GOLD[0], GOLD[1], GOLD[2], 1f))
         gift.entity.components[TransformComponent::class.java]?.scaleBy(1.3f)
+        gift.toy?.let { gift.toyReveal = 0.001f }
         return gift.wish
     }
 
@@ -95,6 +99,7 @@ class ChristmasScene {
         buildGround(content, resources)
         buildTree(content, resources)
         buildGifts(content, resources)
+        loadToys(content)
         buildSnow(content, resources)
     }
 
@@ -129,6 +134,27 @@ class ChristmasScene {
         star?.components?.get(TransformComponent::class.java)?.let { transform ->
             val bob = sin(elapsedSeconds * 1.6f) * 0.012f
             transform.setPosition(Vector3(0f, starBaseY + bob, STAR_Z))
+        }
+
+        gifts.forEach { gift ->
+            val toy = gift.toy ?: return@forEach
+            if (gift.toyReveal <= 0f) return@forEach
+            if (gift.toyReveal < 1f) {
+                gift.toyReveal = (gift.toyReveal + delta * 1.4f).coerceAtMost(1f)
+            }
+            val t = gift.toyReveal
+            val eased = 1f - (1f - t) * (1f - t) * (1f - t)
+            val transform = toy.components[TransformComponent::class.java] ?: return@forEach
+            transform.setPosition(
+                Vector3(
+                    transform.position.x,
+                    gift.toyHomeY + TOY_RISE * eased,
+                    transform.position.z,
+                )
+            )
+            val size = TOY_SCALE * eased
+            transform.setScaleVector(Vector3(size, size, size))
+            transform.setEulerAngles(EulerAngles(0f, (elapsedSeconds * 55f) % 360f, 0f))
         }
     }
 
@@ -331,6 +357,24 @@ class ChristmasScene {
         }
     }
 
+    private suspend fun loadToys(content: SpatialViewContent) {
+        gifts.forEachIndexed { index, gift ->
+            val toy = runCatching {
+                Entity.loadSuspend("asset://models/toy_${index + 1}.glb")
+            }.getOrNull() ?: return@forEachIndexed
+            val transform = toy.components[TransformComponent::class.java]
+            val giftTransform = gift.entity.components[TransformComponent::class.java]
+            val giftPosition = giftTransform?.position ?: Vector3(0f, 0f, 0f)
+            transform?.setPosition(giftPosition)
+            transform?.setEulerAngles(EulerAngles(0f, 0f, 0f))
+            transform?.setScaleVector(Vector3(0f, 0f, 0f))
+            attach(content, toy)
+            gift.toy = toy
+            gift.toyHomeY = giftPosition.y
+            yield()
+        }
+    }
+
     private fun attach(content: SpatialViewContent, entity: Entity) {
         content.addEntity(entity)
         ownedEntities.add(entity)
@@ -362,6 +406,8 @@ class ChristmasScene {
         const val GROUND_TOP_Y = -0.20f
         const val SNOW_TOP_Y = 0.46f
         const val SCENE_HALF_WIDTH = 0.45f
+        const val TOY_SCALE = 0.115f
+        const val TOY_RISE = 0.085f
         const val GIFT_SIZE = 0.075f
         const val SNOW_COUNT = 64
 

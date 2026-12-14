@@ -14,6 +14,8 @@ public class GazeInteractor : MonoBehaviour
 
     private Camera _camera;
     private HudController _hud;
+    private VrMenuController _menu;
+    private ToyHandDragger _dragger;
     private Transform _reticle;
     private Gift _current;
     private float _dwell;
@@ -26,6 +28,16 @@ public class GazeInteractor : MonoBehaviour
         BuildReticle();
         _colliderCount = Object.FindObjectsOfType<Collider>().Length;
         Debug.Log($"GAZE_READY colliders={_colliderCount} gifts={Gift.All.Count}");
+    }
+
+    public void SetMenu(VrMenuController menu)
+    {
+        _menu = menu;
+    }
+
+    public void SetDragger(ToyHandDragger dragger)
+    {
+        _dragger = dragger;
     }
 
     private void BuildReticle()
@@ -55,6 +67,19 @@ public class GazeInteractor : MonoBehaviour
     private void Update()
     {
         if (_camera == null) return;
+
+        if (_menu != null && _menu.IsOpen)
+        {
+            ResetDwell();
+            if (_reticle != null) _reticle.gameObject.SetActive(false);
+            return;
+        }
+        if (_dragger != null && _dragger.IsDragging)
+        {
+            ResetDwell();
+            if (_reticle != null) _reticle.gameObject.SetActive(false);
+            return;
+        }
 
         // Wait until the head pose is real; an identity pose would fire a hit at the floor.
         if (!XRCameraRig.HasPose)
