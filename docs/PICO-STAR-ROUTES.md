@@ -7,7 +7,7 @@
 设备已允许调试、电脑能通过 adb 连接时：
 
 ```
-adb install -r Toyverse-PICO-Routes-1.2-arm64-debug.apk
+adb install -r Toyverse-PICO-Routes-1.2-V2Fun-arm64-debug.apk
 adb shell am start -n com.trae.pico.christmas.routes/com.trae.pico.christmas.platform.LaunchActivity
 ```
 
@@ -30,7 +30,7 @@ adb shell am start -n com.trae.pico.christmas.routes/com.trae.pico.christmas.pla
 
 ## 工程
 
-基于 hhhh124hhhh/ChristmasSnowHouse @ aedc5d563c0dfbca6eb645f997efa22ebffe2892（cpufreestyle/ChristmasSnowHouse PR #1）的 1.1 冻结源码。沿用原作模型及 ACE-Step 生成的《星尘奇境》；本次新增三件原创程序化 GLB（尚未换入 V2Fun 输出）和四个本地合成提示音，生成脚本在 tools。APK 内已有资源，构建不需要重新生成。此分支只修改原生 PICO 工程；未改动原 PR 的 Unity 工程、网页版或演示素材。
+基于 hhhh124hhhh/ChristmasSnowHouse @ aedc5d563c0dfbca6eb645f997efa22ebffe2892（cpufreestyle/ChristmasSnowHouse PR #1）的 1.1 冻结源码。沿用原作模型及 ACE-Step 生成的《星尘奇境》；列车、金铃和星桥使用 V2Fun 生成的 GLB，已减面、压缩贴图并调整尺寸和朝向。四个提示音由 tools/make_foley.py 合成。tools/make_toys.py 会覆盖这三个模型，仅在需要恢复程序化原型时运行。APK 内已有资源，构建不需要重新生成。此分支只修改原生 PICO 工程；未改动原 PR 的 Unity 工程、网页版或演示素材。
 
 JDK 17，Android SDK / Build Tools 35，Gradle 8.13，PICO Spatial BOM 6.3.4。运行：
 
@@ -40,7 +40,11 @@ JDK 17，Android SDK / Build Tools 35，Gradle 8.13，PICO Spatial BOM 6.3.4。�
 
 Windows 使用 gradlew.bat。默认不加 -ProutesPreview=true 时保留原项目包名；需要 x86_64 模拟器版本可另外传 -Pemulator=true。重建包使用本机调试签名，不保证能直接覆盖这里的调试包。不要在没有备份时卸载旧包。
 
+## 验证结果
 
-## 本次验证边界
+[预发布版 APK 和模型下载](https://github.com/hhhh124hhhh/ChristmasSnowHouse/releases/tag/pico-v1.2-v2fun-preview)。该标签指向替换模型前的源码，预发布 APK 内的三件模型与本分支一致。
 
-已完成离线编译、调试签名和包内资源校验、33 项专项 JVM 测试。未进行本次头显或模拟器实测；手部追踪、声音混合、真实房间中的可读性、帧率和发热仍待设备验证。无虚拟背景，不包含房间扫描或真实家具遮挡。
+- 34 项 JVM 测试通过（33 项专项测试及 1 项示例测试）。已核对 arm64 调试签名和包内模型。
+- PICO Emulator 6.3.0 使用模拟双手拆礼、投星，确认列车和金铃可见，星路 3/3 后星桥出现，单局得分 1950。
+- 模拟器中偶发手部追踪中断，过桥小列车会被栏杆和文字部分遮挡。
+- 尚未使用头显实测。真实房间中的可读性、手部追踪、声音混合、帧率和发热仍待验证。游戏不包含房间扫描或真实家具遮挡。
