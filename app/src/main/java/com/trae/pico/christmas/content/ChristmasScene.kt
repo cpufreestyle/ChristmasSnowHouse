@@ -9,12 +9,13 @@ import com.pico.spatial.core.ecs.*
 import com.pico.spatial.core.ecs.resource.*
 import com.pico.spatial.core.math.*
 import com.pico.spatial.tracking.hand.*
+import com.pico.spatial.tracking.DataProvider
 import com.pico.spatial.tracking.hmd.*
 import kotlinx.coroutines.yield
 import kotlin.math.*
 
 private const val TAG = "Northlight"
-private const val ROUND = 45f
+private const val ROUND = WhaleRound.DURATION
 private const val TAU = 6.2831853f
 private fun ease(x:Float):Float {
     val t=x.coerceIn(0f,1f)
@@ -37,9 +38,9 @@ private class Catcher(val star:Entity,val beads:List<Entity>, val links:List<Ent
     var launch=-10f
     var from=Vector3.ZERO
     var aim=Vector3.ZERO
+    var route=StarTarget.WHALE
     var good=false
-    var dual=false
-    var perfect=false
+    var requireOpen=false
     var flying=false
 }
 class ChristmasScene(private val context:android.content.Context) {
@@ -69,13 +70,15 @@ class ChristmasScene(private val context:android.content.Context) {
         val deg=a*57.29578f
         val base=home+offset(0f,-.716f,-2.14f,a)
         val track=growth(3,t)
-        val theta=if(unlock[3]<0f)0f else (t-unlock[3])*1.24f-2.5f
+        val engine=t-routeTimes[StarTarget.TRAIN.ordinal]
+        val surge=if(engine<1.4f)sin(PI.toFloat()*engine/1.4f) else 0f
+        val theta=if(unlock[3]<0f)0f else (t-unlock[3])*1.24f-2.5f+.31f*surge
         rail.pose(base,max(.001f,track),deg)
         train.pose(base+offset(.89f*sin(theta)*track,.012f,.89f*cos(theta)*track,a),max(.001f,.228f*track),deg+theta*57.29578f)
         pool.pose(base+Vector3.UP*(-.028f),max(.001f,1.25f*track),deg)
         val spot=base+offset(.89f*sin(theta)*track,-.013f,.89f*cos(theta)*track,a)
         carriageShadow.pose(spot,max(.001f,.29f*track),deg)
-        lamp.pose(spot+offset(.204f*cos(theta),.011f,-.204f*sin(theta),a),max(.001f,.213f*track),deg)
+        lamp.pose(spot+offset(.204f*cos(theta),.011f,-.204f*sin(theta),a),max(.001f,.213f*track*(1f+surge)),deg)
         val ageBot=if(unlock[4]<0f)-1f else t-unlock[4]
         if(ageBot<0f){
             robot.hide();forge.hide();shadow.hide()
@@ -84,9 +87,9 @@ class ChristmasScene(private val context:android.content.Context) {
             val land=ease((ageBot-5.44f)/1.12f)
             val float=sin(t*4f)
             val dock=base+offset(-.72f,.058f*abs(float),.29f,a)
-            val middle=home+offset(0f,-.325f+.017f*float,-1.48f,a)
+            val middle=home+offset(-.29f,-.407f+.017f*float,-1.72f,a)
             val point=Vector3.lerp(Vector3.lerp(base+offset(.29f,0f,.365f,a),middle,fly),dock,land)
-            val size=(.66f-.258f*land)*ease(ageBot/.68f)
+            val size=(.49f-.108f*land)*ease(ageBot/.68f)
             val wobble=sin(t*2f)
             robot.pose(point,max(.001f,size),deg+land*22f+10f*wobble,land*7f*float)
             shadow.pose(base+offset(-.72f,-.018f,.29f,a),max(.001f,.225f*land),deg)
@@ -122,7 +125,118 @@ class ChristmasScene(private val context:android.content.Context) {
     private val roots=mutableListOf<Entity>()
     private val players=mutableListOf<Catcher>()
     private lateinit var snow:Entity
-    private lateinit var dial:Entity
+    // Three independent world anchors. All lie in front of the original seated pose.
+    private lateinit var express:Entity
+    private lateinit var bell:Entity
+    private lateinit var bridge:Entity
+    private lateinit var crossing:Entity
+    private lateinit var beacon:Entity
+    private val routeTimes=FloatArray(3){-100f}
+    private val routeNames=arrayOf("星鲸","列车","金铃")
+    private val anchors=Array(3){Vector3.ZERO}
+    private val seals=mutableListOf<Entity>()
+    private val badges=mutableListOf<Entity>()
+    private val badgeTextures=mutableListOf<TextureResource>()
+    private var bridgeAt=-100f
+    private var chimes:RouteChimes?=null
+    private val show=StarShowFx()
+    private val fxOut=FloatArray(4)
+    private val visible=BooleanArray(110)
+    private val landAt=FloatArray(2){-100f}
+    private val landKind=IntArray(2)
+    private val landPos=Array(2){Vector3.ZERO}
+    private fun idlePin(i:Int) {
+        if(visible[i]){dust[i].hide();visible[i]=false}
+    }
+    private fun effect(kind:Int,age:Float,start:Int,count:Int,where:Vector3) {
+        for(j in 0 until count){
+            val i=start+j
+            if(show.burst(kind,age,j,count,fxOut)){
+                dust[i].pose(where+offset(fxOut[0],fxOut[1],fxOut[2],baseYaw),fxOut[3])
+                visible[i]=true
+            } else idlePin(i)
+        }
+    }
+    private fun routeFx(t:Float,home:Vector3,finish:Float) {
+        val age=t-bridgeAt
+        if(age in 0f..2.6f) {
+            effect(4,age,0,110,home+offset(0f,.14f,-1.48f,baseYaw))
+        } else if(finish>0f) {
+            dust.forEachIndexed { i,e ->
+                val q=TAU*i/110f
+                val x=.435f*sin(q)*sin(q)*sin(q)
+                val y=.371f+.024f*(13*cos(q)-5*cos(2*q)-2*cos(3*q)-cos(4*q))
+                val rise=ease((finish*1.41f-(i%11)*.04f).coerceIn(0f,1f))
+                e.pose(home+offset(x*rise,y*rise,-1.73f,baseYaw),.001f+rise*(2.25f+.53f*sin(i*37f+4*t)))
+                visible[i]=true
+            }
+        } else {
+            for(hand in 0..1) {
+                val elapsed=t-landAt[hand]
+                if(elapsed<1.16f)effect(landKind[hand],elapsed,hand*54,54,landPos[hand])
+                else if(hand==0 && t-landAt[1]>=1.16f)effect(6,t,0,54,target)
+                else for(j in 0 until 54)idlePin(hand*54+j)
+            }
+            idlePin(108);idlePin(109)
+        }
+    }
+
+    // No per-frame model loads. The miniature is a target, not the full unlock train.
+    private fun signals(t:Float,home:Vector3,age:Float) {
+        val a=baseYaw
+        val deg=a*57.29578f
+        val enter=.001f+ease((age-2.77f)/.72f)
+        val left=t-routeTimes[StarTarget.TRAIN.ordinal]
+        val right=t-routeTimes[StarTarget.BELL.ordinal]
+        val rush=if(left<1.16f)sin(PI.toFloat()*left/1.16f) else 0f
+        val sway=if(right<1.4f)sin(14f*right)*(1f-right/1.4f) else 0f
+        val trainMark=home+offset(-Starway.OFFSET+.088f*rush,.045f+.014f*sin(t*2f)+.037f*rush,-Starway.DEPTH,a)
+        val bellMark=home+offset(Starway.OFFSET+.049f*sway,.049f+.017f*sin(t*2.2f+2f),-Starway.DEPTH,a)
+        anchors[StarTarget.WHALE.ordinal]=target
+        anchors[StarTarget.TRAIN.ordinal]=trainMark
+        anchors[StarTarget.BELL.ordinal]=bellMark
+        express.pose(trainMark,enter*(.91f+.14f*rush),deg+10f,7f*rush)
+        bell.pose(bellMark,enter*(.91f+.11f*abs(sway)),deg-16f,29f*sway+3f*sin(2.5f*t))
+        if(rush>0f)beacon.pose(trainMark+offset(.126f,.015f,.006f,a),.047f*rush,deg,135f*left)
+        else beacon.hide()
+        for(i in 0..2) {
+            val pos=anchors[i]
+            val selected=players.any{it.held && it.route.ordinal==i}
+            val win=routeTimes[i]>-1f
+            val glow=if(selected)1.17f else 1f
+            val x=when(i){1->-Starway.OFFSET;2->Starway.OFFSET;else->0f}
+            val z=if(i==0)-1.57f else -Starway.DEPTH
+            val labelPos=home+offset(x,if(i==0)-.255f else -.152f,z+.055f,a)
+            if(!ended)badges[i].pose(labelPos,enter*glow,deg-atan2(x,-z)*57.29578f) else badges[i].hide()
+            if(win)seals[i].pose(if(ended)pos+offset(0f,.17f,.12f,a) else labelPos+offset(0f,.068f,.012f,a),
+                .053f+.005f*sin(t*4f+i),deg,8f*sin(3*t))
+            else seals[i].hide()
+        }
+        if(!way.routes.finale){bridge.hide();crossing.hide();return}
+        val elapsed=t-bridgeAt
+        val base=home+offset(0f,-.486f,-1.67f,a)
+        bridge.pose(base,.001f+ease(elapsed/.73f),deg)
+        val phase=((elapsed-.69f).coerceAtLeast(0f)%5f)/3.5f
+        if(phase in .001f..1f) {
+            val u=2f*phase-1
+            val size=.53f*ease(phase*8)*ease((1-phase)*8)
+            crossing.pose(base+offset(.75f*u,.057f+.109f*(1-u*u),.01f,a),max(.001f,size),deg,-16f*u)
+        } else crossing.hide()
+    }
+    private fun aimRoute(g:Catcher):String {
+        val lateral=Vector3.dot(g.last-g.grab,offset(1f,0f,0f,baseYaw))
+        val err=abs(Starway.error(g.route,lateral))
+        val wave=round.wave(now)
+        if(wave>1 && err>(if(wave==2).69f else .47f))return "侧移过多  ·  往中间收一点"
+        val bonus=way.routes.nextBonus(g.route)
+        val path=when(g.route){
+            StarTarget.WHALE -> if(bonus>0)"回到星鲸" else "星鲸  ·  抬手松开"
+            StarTarget.TRAIN -> "列车  ·  连投提速"
+            StarTarget.BELL -> "金铃  ·  双星加成"
+        }
+        return if(bonus==0)path else "$path   +$bonus"
+    }
+
     private lateinit var plume:Entity
     private lateinit var nova:Entity
     private val rings=mutableListOf<Entity>()
@@ -142,63 +256,130 @@ class ChristmasScene(private val context:android.content.Context) {
     private var yaw=0f
     private var baseYaw=0f
     private var target=Vector3.ZERO
-    private var orbiting=false
-    private var begin=-1f
-    private var score=0
-    private var combo=0
+    private var way=Starway()
+    private val round get()=way.round
+    private val score get()=way.score
+    private val combo get()=round.combo
+    private val feeds get()=round.feeds
+    private var replay=Array(2){ReplayLatch()}
+    private var finalAt=-1f
+    private lateinit var polaris:Entity
+    private var crownAt=-1f
+    private var effectAt=-20f
+    private var feedback=""
+    private var noticeUntil=-1f
+    private val gifts=listOf("","松林与驯鹿","雪屋亮灯","午夜列车","发条伙伴","飞天雪橇")
+    private val fairyLights=mutableListOf<Entity>()
+    private var boardTexture:TextureResource?=null
+    private fun guide(t:Float,message:String) {
+        if(t<noticeUntil || t-hit<.68f)return
+        feedback=message
+        noticeUntil=t+1.37f
+    }
     private var best=0
-    private var feeds=0
     private var hit=-20f
     private var burst=Vector3.ZERO
     private var text=""
-    private var lastLap=-1
     private var ended=false
     private var sound:android.media.MediaPlayer?=null
     private val epoch=java.lang.System.nanoTime()
     private val now get()=(java.lang.System.nanoTime()-epoch)*1e-9f
+    private var nextCheck=-1f
+    private var pendingSince=-1f
+    private var trackingHint="正在连接手部追踪"
     private fun track() {
-        if(active)return
+        val t=now
+        if(t<nextCheck)return
+        nextCheck=t+1f
         val permission="com.picovr.permission.HAND_TRACKING"
         if(context.checkSelfPermission(permission)!=0) {
+            if(active || pendingSince>=0f)runCatching { hands.stop() }
+            active=false
+            pendingSince=-1f
+            trackingHint="请在应用权限中允许手部追踪"
             if(!requested) {
-                requested=true
                 val owner=generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
                     .filterIsInstance<android.app.Activity>().firstOrNull()
-                Log.i(TAG,"permission owner=$owner")
-                owner?.requestPermissions(arrayOf(permission),74)
+                if(owner!=null) {
+                    requested=true
+                    runCatching { owner.requestPermissions(arrayOf(permission),74) }
+                        .onFailure { Log.w(TAG,"Hand permission request failed",it) }
+                }
             }
             return
         }
-        Log.i(TAG,"Hand tracking ${hands.start()}")
-        active=true
+        trackingHint="正在连接手部追踪"
+        runCatching {
+            when(hands.state) {
+                DataProvider.State.STARTED -> { active=true;pendingSince=-1f;return }
+                DataProvider.State.PENDING -> {
+                    active=false
+                    if(pendingSince<0f)pendingSince=t
+                    if(t-pendingSince<6f)return
+                    hands.stop()
+                    pendingSince=-1f
+                }
+                else -> active=false
+            }
+            when(hands.supportState) {
+                DataProvider.SupportState.NOT_IN_FULL_SPACE -> {
+                    trackingHint="请返回全空间模式"; return
+                }
+                DataProvider.SupportState.DEVICE_NOT_SUPPORTED -> {
+                    trackingHint="此设备不支持手部追踪"; return
+                }
+                else -> Unit
+            }
+            val result=hands.start()
+            active=result==DataProvider.StartResult.SUCCESS
+            pendingSince=if(active)-1f else t
+            Log.i(TAG,"Hand tracking: $result")
+        }.onFailure {
+            active=false
+            nextCheck=t+3f
+            Log.w(TAG,"Retrying hand tracking",it)
+        }
     }
-    private fun label(s:String) {
-        if(s==lastText)return
-        lastText=s
-        val b=Bitmap.createBitmap(768,88,Bitmap.Config.ARGB_8888)
+
+    // Draw only when integer time or game state changes. The upper lane stays visible
+    // through feedback so reading a hint never hides the score or the clock.
+    private fun label(s:String,stats:String="",stamps:Int=-1) {
+        val key="$s/$stats/$stamps"
+        if(key==lastText)return
+        val b=Bitmap.createBitmap(896,132,Bitmap.Config.ARGB_8888)
         val c=Canvas(b)
-        c.drawColor(0xff091934.toInt())
-        val border=Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=0xffd9a764.toInt()
+        c.drawColor(0xff08182f.toInt())
+        val gold=0xffffcf79.toInt()
+        val mint=0xff92f3e8.toInt()
+        val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=gold
             style=Paint.Style.STROKE
-            strokeWidth=2.5f
-        }
-        c.drawRoundRect(5f,5f,763f,83f,25f,25f,border)
-        for(x in listOf(36f,732f)){
-            c.save()
-            c.rotate(45f,x,44f)
-            c.drawRect(x-9,35f,x+9,53f,border)
-            c.restore()
-        }
-        val p=Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=0xffffdb86.toInt()
+            strokeWidth=2.6f
             textAlign=Paint.Align.CENTER
-            textSize=42f
             isFakeBoldText=true
-            textSize*=min(1f,625f/measureText(s))
         }
-        c.drawText(s,384f,44f-(p.ascent()+p.descent())/2,p)
-        ink.setBaseColorTexture(TextureResource.create(b))
+        c.drawRoundRect(5f,5f,891f,127f,24f,24f,pen)
+        fun line(value:String,y:Float,size:Float,tint:Int) {
+            pen.style=Paint.Style.FILL
+            pen.textSize=size
+            pen.textSize*=min(1f,811f/pen.measureText(value))
+            pen.color=tint
+            c.drawText(value,448f,y-(pen.ascent()+pen.descent())/2,pen)
+        }
+        if(stats.isNotEmpty()){
+            line(stats,36f,36f,mint)
+            if(stamps>=0)for(i in 0..4) {
+                val x=84f+147f*i
+                pen.color=if(i<stamps)gold else 0xff39546d.toInt()
+                c.drawRoundRect(x,60f,x+139f,65f,2.5f,2.5f,pen)
+            }
+            line(s,93f,40f,0xffffe4b1.toInt())
+        }else line(s,66f,47f,gold)
+        val next=TextureResource.create(b)
+        ink.setBaseColorTexture(next)
+        boardTexture?.close()
+        boardTexture=next
+        lastText=key
     }
     suspend fun build(c:SpatialViewContent) {
         head.start()
@@ -218,10 +399,36 @@ class ChristmasScene(private val context:android.content.Context) {
         }
         ink=mat(1f,1f,1f)
         label("午夜玩具奇境    ✦    正在上发条")
-        board=attach(ModelEntity(MeshResource.createBox(Vector3(.86f,.099f,.002f),.0009f),ink))
+        board=attach(ModelEntity(MeshResource.createBox(Vector3(1.02f,.151f,.002f),.0009f),ink))
         val h=head.latestData?.hmdPose
         board.pose(Vector3(0f,h?.position?.y?:1.65f,-1.8f))
-        dial=attach(model("orrery"))
+        express=attach(model("polar_express"))
+        crossing=attach(model("polar_express"))
+        bell=attach(model("noel_bell"))
+        bridge=attach(model("star_bridge"))
+        beacon=attach(model("star"))
+        chimes=RouteChimes(context)
+        val titles=arrayOf("中   星鲸","左   列车","右   金铃")
+        val accents=intArrayOf(0xffb6e0ff.toInt(),0xff88f9e4.toInt(),0xffffd27a.toInt())
+        val plate=MeshResource.createBox(Vector3(.282f,.076f,.002f),.0009f)
+        for(i in 0..2) {
+            seals.add(attach(model("star")))
+            val b=Bitmap.createBitmap(260,70,Bitmap.Config.ARGB_8888)
+            val c=Canvas(b)
+            c.drawColor(0xff0b1c35.toInt())
+            val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color=accents[i];style=Paint.Style.STROKE;strokeWidth=2.5f
+                textAlign=Paint.Align.CENTER;isFakeBoldText=true;textSize=39f
+            }
+            c.drawRoundRect(4f,4f,256f,66f,13f,13f,pen)
+            pen.style=Paint.Style.FILL
+            c.drawText(titles[i],130f,35f-(pen.ascent()+pen.descent())/2,pen)
+            val tex=TextureResource.create(b)
+            badgeTextures.add(tex)
+            val material=mat(1f,1f,1f).apply { setBaseColorTexture(tex) }
+            badges.add(attach(ModelEntity(plate,material)))
+        }
+        polaris=attach(model("star"))
         plume=attach(model("river"))
         nova=attach(model("nova"))
         island=Entity()
@@ -268,11 +475,12 @@ class ChristmasScene(private val context:android.content.Context) {
         repeat(28) { i ->
             val u=i/28f
             val r=.42f*(1-u)+.05f
-            val light=ModelEntity(pin,pearl)
+            val light=ModelEntity(pin,when(i%4){0->mint;1->pearl;else->gold})
+            fairyLights.add(light)
             light.pose(Vector3(r*cos(25*u),.12f+.8f*u,r*sin(25*u)),3.5f)
             tree.addChild(light)
         }
-        repeat(175) {
+        repeat(110) {
             dust.add(attach(ModelEntity(pin,when(it%5){0->mint;1,2->gold;else->pearl})))
             if(it%20==0)yield()
         }
@@ -284,36 +492,69 @@ class ChristmasScene(private val context:android.content.Context) {
     }
     private fun offset(x:Float,y:Float,z:Float,a:Float=yaw)=
         Vector3(x*cos(a)+z*sin(a),y,z*cos(a)-x*sin(a))
-    private fun award(g:Catcher,t:Float) {
-        if(!g.good) {
-            combo=0
-            text="脱手了  ·  朝鲸头抛"
+    private fun award(award:WhaleRound.Award,which:StarTarget,reward:StarRoutes.Reward?,t:Float) {
+        val star=award.star
+        val player=players[star.hand]
+        player.flying=false
+        noticeUntil=-1f
+        if(star.hit) {
+            if(award.feeds<=5)unlock[award.feeds]=t
+            val route=checkNotNull(reward)
+            val index=which.ordinal
+            routeTimes[index]=t
+            burst=anchors[index]+offset(0f,0f,.114f,baseYaw)
+            landAt[star.hand]=t
+            landKind[star.hand]=if(star.twin || award.combo==5)5 else 1+index
+            landPos[star.hand]=burst
+            if(star.twin || award.combo==5)effectAt=t
+            if(route.finale)bridgeAt=t
+            chimes?.play(which,route.finale)
+            val name=when {
+                star.twin -> "双星合击"
+                star.result==WhaleRound.Result.PERFECT -> "神投"
+                else -> routeNames[index]
+            }
+            text="$name  ×${award.combo}   +${award.points+route.bonus}"
+            if(award.feeds<=5)text+="    "+gifts[award.feeds]
+            else if(round.crowned && crownAt<0f) {
+                crownAt=t
+                effectAt=t
+                text="北辰星冠亮了  ·  你为鲸岛点亮了夜空"
+            } else if(!round.crowned)text+="   星冠 ${round.fragments}/3"
         } else {
-            combo=if(t-hit<4f) min(5,combo+1) else 1
-            val points=100*combo+(if(g.perfect) 150 else 0)+(if(g.dual) 200 else 0)
-            score+=points
-            feeds++
-            if(feeds<=5)unlock[feeds]=t
-            burst=target
-            text=(if(g.dual)"双星" else if(g.perfect)"神投" else "投喂")+"  ×$combo   +$points"
+            text=if(star.result==WhaleRound.Result.SHORT)"抛得太轻了  ·  再抬高一点松手"
+                else "偏离落点  ·  减少横移再抛"
         }
         hit=t
         Log.i(TAG,"$text feeds=$feeds score=$score")
     }
-    private fun play(t:Float) {
-        if(begin>=0)return
-        begin=t
-        ended=false
-        feeds=0
-        combo=0
-        score=0
-        lastLap=-1
+    private fun restart() {
+        ready=false
+        starts.fill(null)
+        focus=-1f
+        opened=-1f
+        unlock.fill(-1f)
         hit=-20f
-        Log.i(TAG,"Round started")
+        effectAt=-20f
+        noticeUntil=-1f
+        finalAt=-1f
+        crownAt=-1f
+        polaris.hide()
+        ended=false
+        center=eye
+        baseYaw=yaw
+        way=Starway()
+        routeTimes.fill(-100f)
+        landAt.fill(-100f)
+        bridgeAt=-100f
+        express.hide();bell.hide();bridge.hide();crossing.hide();beacon.hide()
+        badges.forEach{it.hide()};seals.forEach{it.hide()}
+        replay=Array(2){ReplayLatch()}
+        players.forEach { it.held=false;it.closed=false;it.flying=false;it.requireOpen=false;it.launch=-10f }
     }
-    private fun input(i:Int,g:Catcher,pinch:HandPinch?,pose:HandPose?,t:Float,elapsed:Float) {
+    private fun input(i:Int,g:Catcher,pinch:HandPinch?,pose:HandPose?,t:Float) {
         val side=2*i-1
-        val wave=1f+floor(elapsed/15f).coerceIn(0f,2f)
+        val wave=round.wave(t).toFloat()
         val phase=t*(1.3f+.45f*wave)+i*2.5f
         val spawn=eye+offset(side*(.089f+.013f*wave*sin(phase)),-.085f+.012f*wave*cos(phase),-.53f+.016f*wave*sin(phase*.72f))
         val valid=pose!=null && pinch!=null && Vector3.distance(pinch.pinchPose.position,eye)<1.35f
@@ -338,26 +579,27 @@ class ChristmasScene(private val context:android.content.Context) {
                 }
             } else b.hide()
         }
-        if(!valid) {
-            if(t-g.lastSeen>.18f) {
-                if(g.held) Log.i(TAG,"tracking lost: dropped $i")
-                g.held=false
-                g.closed=false
-            }
-        } else if(!ended) {
+        if(g.held && t-g.lastSeen>.18f) {
+            round.drop(i)
+            g.held=false
+            g.closed=false
+            g.requireOpen=true
+            guide(t,"手部追踪中断  ·  张开手再捏星星")
+        }
+        if(valid && !ended) {
             g.lastSeen=t
             val p=pinch!!.pinchPose.position
-            if(!g.closed && pinch.pinchValue>.68f) {
+            if(pinch.pinchValue<.32f)g.requireOpen=false
+            if(!g.closed && !g.requireOpen && pinch.pinchValue>.68f) {
                 g.closed=true
-                if(!g.flying && t-g.launch>1f && Vector3.distance(spawn,p)<.132f) {
-                    play(t)
-                    g.held=true
-                    g.grab=p
-                    g.dual=false
-                    val other=players[1-i]
-                    if(other.held){other.dual=true;g.dual=true}
-                    Log.i(TAG,"Grab $i $p")
-                } else Log.i(TAG,"Miss $i p=$p star=$spawn")
+                if(!g.flying && t-g.launch>1f) {
+                    if(Vector3.distance(spawn,p)<.132f && round.grab(i,t)) {
+                        g.held=true
+                        g.grab=p
+                        noticeUntil=-1f
+                        Log.i(TAG,"Grab $i")
+                    } else guide(t,"没捏到  ·  张开手，靠近星星再捏")
+                }
             }
             if(g.closed && pinch.pinchValue<.32f) {
                 g.closed=false
@@ -365,30 +607,28 @@ class ChristmasScene(private val context:android.content.Context) {
                     g.held=false
                     g.from=g.last
                     val delta=g.from-g.grab
-                    val along=Vector3.dot(delta,offset(0f,0f,-1f))
-                    val lateral=Vector3.dot(delta,offset(1f,0f,0f))
-                    val wanted=Vector3.dot(target-eye,offset(1f,0f,0f))
-                    g.good=delta.length()>.105f && (delta.y>.069f || along>.085f)
-                    val tolerance=if(wave==2f) .69f else .47f
-                    if(wave>1f && !orbiting && !g.dual && abs(wanted-lateral*4)>tolerance)g.good=false
-                    g.perfect=g.good && abs(wanted-lateral*4)<.32f && delta.length()>.165f
-                    g.aim=delta
-                    g.launch=t
-                    g.flying=true
-                    Log.i(TAG,"Throw $i delta=$delta good=${g.good} dual=${g.dual}")
+                    val along=Vector3.dot(delta,offset(0f,0f,-1f,baseYaw))
+                    val lateral=Vector3.dot(delta,offset(1f,0f,0f,baseYaw))
+                    way.release(i,t,delta.length(),delta.y,along,lateral)?.let { star ->
+                        g.route=way.routes.choose(lateral)
+                        g.good=star.hit
+                        g.aim=delta
+                        g.launch=t
+                        g.flying=true
+                        Log.i(TAG,"Throw $i result=${star.result} twin=${star.twin}")
+                    }
                 }
             }
-            if(g.held) g.last=p
+            if(g.held) {
+                g.last=p
+                g.route=way.routes.choose(Vector3.dot(p-g.grab,offset(1f,0f,0f,baseYaw)))
+            }
         }
         val age=t-g.launch
-        if(g.flying && age>=.76f) {
-            award(g,t)
-            g.flying=false
-        }
-        val u=(age/.76f).coerceIn(0f,1f)
+        val u=(age/WhaleRound.FLIGHT).coerceIn(0f,1f)
         val pos=when {
             g.held -> g.last
-            g.flying && g.good -> Vector3.lerp(g.from,target,u)+(g.aim*.71f+Vector3.UP*.045f)*sin(PI.toFloat()*u)
+            g.flying && g.good -> Vector3.lerp(g.from,anchors[g.route.ordinal],u)+Vector3.UP*.165f*sin(PI.toFloat()*u)
             g.flying -> g.from+g.aim*u-Vector3.UP*(u*u*.82f)
             else -> spawn
         }
@@ -396,7 +636,7 @@ class ChristmasScene(private val context:android.content.Context) {
             g.held -> .052f
             g.flying -> .052f*(1-u*.7f)
             ended -> .001f
-            else -> .047f*ease((age-.76f)/.32f)
+            else -> .047f*ease((age-WhaleRound.FLIGHT)/.32f)
         }
         rings[i].pose(pos-offset(0f,0f,-.01f),scale*(1.07f+.085f*sin(t*4)),yaw*57.29578f,side*t*33)
         g.star.pose(pos,scale,yaw*57.29578f+24f*sin(phase),sin(phase)*19f+u*360f)
@@ -415,7 +655,7 @@ class ChristmasScene(private val context:android.content.Context) {
         if(center==null){center=eye;baseYaw=yaw}
         val home=center!!
         val facing=Vector3.dot(v,(home+offset(0f,-.044f,-.88f,baseYaw)-eye).normalize())>.966f
-        val data=if(active)hands.latestData else null
+        val data=if(active)runCatching { hands.latestData }.getOrNull() else null
         val pinch=listOf(data?.leftPinch,data?.rightPinch)
         if(opened<0f && !ready){
             if(!facing)focus=-1f else if(focus<0f)focus=t
@@ -441,7 +681,7 @@ class ChristmasScene(private val context:android.content.Context) {
                 opened=t
                 Log.i(TAG,"Ribbon pulled spread=$spread")
                 sound=android.media.MediaPlayer.create(context,com.trae.pico.christmas.R.raw.stardust)
-                sound?.apply { isLooping=true;start();Log.i(TAG,"Music Stardust duration=$duration") }
+                sound?.apply { isLooping=true;setVolume(.57f,.57f);start();Log.i(TAG,"Music Stardust duration=$duration") }
             }
         }
         teach.forEach { it.hide() }
@@ -475,9 +715,9 @@ class ChristmasScene(private val context:android.content.Context) {
         val emerge=ease((ageBox-.63f)/2.58f)
         if(ageBox<3.21f){
             val leap=sin(emerge*3.14159f)
-            val location=home+offset(.235f*sin(t*1.25f)*emerge,-.22f+.267f*emerge+.22f*leap+.078f*sin(t*1.76f)*emerge,-.84f-(1.1f+.27f*cos(t*1.3f))*emerge+.23f*leap,baseYaw)
+            val location=home+offset(.085f*sin(t*1.25f)*emerge,-.22f+.267f*emerge+.22f*leap+.078f*sin(t*1.76f)*emerge,-.84f-(1.14f+.09f*cos(t*1.3f))*emerge+.23f*leap,baseYaw)
             val degree=baseYaw*57.29578f
-            island.pose(location,max(.001f,(1.26f+.142f*sin(t*1.3f))*emerge+.29f*leap),degree+18f*sin(t*.9f)*emerge,15f*leap+6f*cos(t*1.76f)*emerge)
+            island.pose(location,max(.001f,(1.12f+.055f*sin(t*1.3f))*emerge+.29f*leap),degree+18f*sin(t*.9f)*emerge,15f*leap+6f*cos(t*1.76f)*emerge)
             snow.hide()
             house.hide()
             deer.hide()
@@ -485,67 +725,89 @@ class ChristmasScene(private val context:android.content.Context) {
             sled.hide()
             plume.hide()
             players.forEachIndexed { i,g -> g.star.hide();if(!ready || opened>=0f)rings[i].hide();g.links.forEach{it.hide()};g.beads.forEach{it.hide()} }
-            dial.pose(home+offset(0f,.115f,-2.86f,baseYaw),.97f,degree,5f*sin(.6f*t))
-            val pulse=ease((ageBox-.16f)/1.85f)
-            nova.pose(home+offset(0f,0f,-.94f,baseYaw),.001f+1.04f*sin(3.14159f*pulse),degree,90f*pulse)
-            dust.forEachIndexed { i,e ->
-                val q=i*2.39996f+t*.6f
-                val r=.24f+.013f*(i%17)+pulse*.64f
-                e.pose(home+offset(r*cos(q),r*sin(q)-.3f*pulse,.22f*sin(q*3f)-1.07f,baseYaw),.38f+.75f*abs(sin(t*3+i))+1.9f*sin(pulse*3.14159f))
-            }
+            val pulse=ease((ageBox-.16f)/1.15f)
+            nova.pose(home+offset(0f,0f,-.94f,baseYaw),.001f+.185f*sin(3.14159f*pulse),degree,90f*pulse)
+            if(ageBox<0f)effect(6,t,0,110,home+offset(0f,0f,-.95f,baseYaw))
+            else effect(0,ageBox,0,110,home+offset(0f,0f,-.91f,baseYaw))
             if(ageBox<0f){
                 label(when{
-                    !active->"请允许手部追踪"
+                    !active->trackingHint
                     !ready->"①    面向礼盒，等光环亮满"
                     caught==2->"向两边拉开    ←      →"
                     caught==1->"另一只手也捏住金环"
                     else->"②    双手捏住金环，向外拉"
                 })
-                board.pose(eye+offset(0f,.74f,-1.47f),.86f,yaw*57.29578f)
+                board.pose(eye+offset(0f,.60f,-1.47f),.94f,yaw*57.29578f)
             }else board.hide()
             return
         }
-        val elapsed=if(begin<0)0f else t-begin
-        if(elapsed>=ROUND && !ended) {
+        val elapsed=round.elapsed(t)
+        if(round.closed(t) && !ended) {
             ended=true
-            players.forEach { it.held=false;it.closed=false }
+            players.forEachIndexed { i,g -> g.held=false;g.closed=false;round.drop(i) }
         }
-        val swim=if(begin<0)t else elapsed
-        val lap=floor(swim/15f).toInt()
+        val swim=if(!round.started)t else elapsed
+        // Gentle forward tide only. No behind-the-head target or room-wide orbit.
         val part=swim%15f
-        val orbit=if(begin<0||ended)0f else ease((part-9.4f)/5.55f)
-        if(begin>=0 && !ended && lap!=lastLap && lastLap!=lap+10) {
-            lastLap=lap
-            Log.i(TAG,"Lap $lap")
-        }
-        orbiting=orbit in .08f.. .92f
-        swimController?.setSpeed(if(orbiting)1.32f else .98f)
-        val angle=baseYaw+orbit*TAU
-        val radius=1.94f+.27f*cos(swim*1.3f)+.16f*sin(orbit*TAU)
-        val finish=ease((elapsed-ROUND)/1.8f)
-        val x=.235f*sin(swim*1.25f)*(1-finish)
-        val y=.047f+.078f*sin(swim*1.76f)+.43f*sin(orbit*3.14159f)-.22f*finish
-        val body=center!!+offset(x,y,-radius,angle)
-        if(orbit>.47f && orbit<.53f && lastLap==lap) {
-            Log.i(TAG,"Behind lap=$lap offset=${body-center!!}")
-            lastLap=lap+10
-        }
-        target=body+offset(-.30f,-.085f,.09f,angle)
-        val scale=1.26f+.142f*sin(swim*1.3f)+.14f*finish
-        island.pose(body,scale,angle*57.29578f+18f*sin(swim*.9f),6f*cos(swim*1.76f))
+        val crest=if(!round.started || ended)0f else sin(PI.toFloat()*((part-10f)/5f).coerceIn(0f,1f))
+        val whaleAge=t-routeTimes[StarTarget.WHALE.ordinal]
+        val bounce=if(whaleAge<.94f)sin(PI.toFloat()*whaleAge/.94f) else 0f
+        val chimeAge=t-routeTimes[StarTarget.BELL.ordinal]
+        val chime=if(chimeAge<1.42f)sin(PI.toFloat()*chimeAge/1.42f) else 0f
+        swimController?.setSpeed(.98f+.28f*crest+.43f*bounce)
+        val angle=baseYaw
+        val radius=1.98f+.09f*cos(swim*1.3f)+.085f*crest
+        val finish=if(finalAt<0f)0f else ease((t-finalAt)/1.8f)
+        val x=.085f*sin(swim*1.25f)*(1-finish)
+        val y=.047f+.048f*sin(swim*1.76f)+.117f*crest-.145f*finish+.094f*bounce
+        val body=home+offset(x,y,-radius,angle)
+        target=body+offset(-.072f,-.089f,.36f,angle)
+        val scale=1.12f+.055f*sin(swim*1.3f)+.067f*finish+.072f*bounce
+        island.pose(body,scale,angle*57.29578f+14f*sin(swim*.9f),4f*cos(swim*1.76f)-8f*bounce)
         snow.pose(Vector3.ZERO,max(.001f,growth(1,t)))
         tree.pose(Vector3(-.055f,.058f,0f),max(.001f,.372f*growth(1,t)))
         house.pose(Vector3(-.214f,.097f,.015f),max(.001f,.21f*growth(2,t)),20f)
         deer.pose(Vector3(.125f,.007f+.008f*abs(sin(4*t)),0f),max(.001f,.19f*growth(1,t)),12f)
         sled.pose(body+offset(.58f*cos(t*2),.46f+.09f*sin(t*3),.33f*sin(t*2),angle),max(.001f,.17f*growth(5,t)),angle*57.29578f+90f-t*114.59f)
 
-        input(0,players[0],data?.leftPinch,data?.left,t,elapsed)
-        input(1,players[1],data?.rightPinch,data?.right,t,elapsed)
+        signals(t,home,ageBox)
+        if(way.advance(t) { event,which,reward->award(event,which,reward,t) }) {
+            finalAt=t
+            best=max(best,score)
+            context.getSharedPreferences("whale",0).edit().putInt("best",best).apply()
+            Log.i(TAG,"Round over feeds=$feeds score=$score pairs=${round.pairs}")
+        }
+        input(0,players[0],data?.leftPinch,data?.left,t)
+        input(1,players[1],data?.rightPinch,data?.right,t)
+        val twinAge=t-effectAt
+        val pulse=if(twinAge in 0f..1.6f)sin(PI.toFloat()*twinAge/1.6f) else 0f
+        if(feeds>0)fairyLights.forEachIndexed { j,light ->
+            val u=j/28f
+            val r=.42f*(1-u)+.05f
+            val size=2.95f+.77f*sin(t*4f-18*u)+pulse*3f+finish+chime*(1.9f+1.7f*sin(6*t-20*u))
+            light.pose(Vector3(r*cos(25*u),.12f+.8f*u,r*sin(25*u)),size)
+        }
+        if(crownAt>=0f){
+            val rise=ease((t-crownAt)/1.15f)
+            val crown=body+offset(-.08f,.66f+.046f*sin(t*3f),.1f,angle)
+            val heart=home+offset(0f,.38f,-1.67f,baseYaw)
+            val pos=Vector3.lerp(Vector3.lerp(target,crown,rise),heart,finish)
+            polaris.pose(pos,.001f+rise*(.19f+.017f*sin(t*4)+.077f*finish),angle*57.29578f,360f*rise+9f*sin(t*2f))
+        }
         val holder=players.firstOrNull{it.held}
-        if(holder!=null && !orbiting){
-            for(i in 1..22){
-                val u=i/23f
-                dots[i].pose(Vector3.lerp(holder.last,target,u)+Vector3.UP*(.21f*sin(3.14159f*u)),(.47f+.28f*u)*(1+.33f*sin(24*u-t*9)))
+        if(holder!=null){
+            players.forEachIndexed { hand,g ->
+                if(g.held){
+                    val end=anchors[g.route.ordinal]
+                    for(j in 1..16) {
+                        val u=j/17f
+                        val path=Vector3.lerp(g.last,end,u)+Vector3.UP*(.165f*sin(PI.toFloat()*u))
+                        dots[hand*32+j-1].pose(path,(.52f+.54f*u)*(1+.34f*sin(24*u-t*9)))
+                        val q=j*TAU/16+t*1.28f
+                        val r=if(g.route==StarTarget.WHALE).131f else .184f
+                        dots[hand*32+j+15].pose(end+offset(r*cos(q),r*sin(q),.118f,baseYaw),1.46f)
+                    }
+                }
             }
         } else if(!ended && feeds==0 && !players.any{it.flying}){
             val u=(ageBox-3.21f)%3.05f
@@ -555,77 +817,69 @@ class ChristmasScene(private val context:android.content.Context) {
             val dest=s+offset(.071f*approach-.046f*lift,.147f*lift-.05f*approach,.023f)
             teach[1].pose(dest,.8f*(1-ease((u-2.3f)/.66f))+.001f,yaw*57.29578f)
             for(i in 0..13)dots[i].pose(s+offset(-.046f*i/13,.147f*i/13,.015f),.35f+.28f*sin(i*.45f-5*t))
-        } else if(orbiting){
-            val side=if(Vector3.dot(target-eye,offset(1f,0f,0f))>0)1 else -1
-            for(i in 0..21)dots[i].pose(eye+offset(side*(.51f-.009f*i+.024f*sin(t*6)),.035f+.02f*sin(i*.17f),-.89f),1.4f-i*.057f)
         }
-        val hint=when {
-            !active -> "请在应用权限中允许手部追踪"
-            holder!=null && feeds==0 -> "④    沿光点抬手，再松开"
-            feeds==0 && !ended && !players.any{it.flying} -> "③    拇指和食指捏住金星"
-            ended -> "本局 $score    最佳 ${max(best,score)}    投喂 $feeds"
-            t-hit<1.15f && combo>0 && feeds in 1..5 -> listOf("","松林与驯鹿","雪屋亮灯","午夜列车","发条伙伴","飞天雪橇")[feeds]+"    ✦    $score 分"
-            t-hit<1.15f -> "$text    $score 分"
-            players.all{it.held} -> "双星合击    ↑    同时松手"
-            orbiting -> "星鲸正在绕场   ·   继续投喂"
-            lap>=1 && part<2.5f -> "第 ${lap+1} 波  ·  瞄准鲸头或用双星"
-            else -> "第 ${1+lap} 波     ${ceil(ROUND-elapsed).toInt()} 秒      $score 分"
-        }
-        label(hint)
-        board.pose(eye+offset(0f,.825f,-1.47f),.9f,yaw*57.29578f)
-        dial.pose(center!!+offset(0f,.115f,-2.86f,baseYaw),.97f+.028f*sin(t*2),baseYaw*57.29578f,5f*sin(.6f*t))
-        val bank=6f*cos(swim*1.76f)
-        val heading=angle+.314f*sin(swim*.9f)
-        plume.pose(body+offset(.478f*scale,(.033f+.0084f*bank)*scale,-.218f*scale,heading),.91f,heading*57.29578f+9f*sin(t),bank+6f*sin(t*2))
-        val age=t-hit
-        if(combo>0 && age in 0f..1.18f){
-            val r=age/1.18f
-            nova.pose(burst+offset(0f,0f,.13f,angle),.01f+.88f*sin(PI.toFloat()*sqrt(r)),angle*57.29578f,24*r)
-        } else nova.hide()
-        dust.forEachIndexed { i,e ->
-            if(i>=110){
-                val p=i*2.4f
-                val distance=1.3f+(i%16)*.14f
-                e.pose(center!!+Vector3(sin(p)*distance,1.35f-2.7f*((t*.097f+i*.618f)%1f),cos(p)*distance),1.8f)
-            } else {
-                val q=i/110f*TAU
-                val a=q+t*2.1f
-                val trail=body+offset(.69f*cos(q),.12f*sin(a*2)-.12f,.44f*sin(q),angle)
-                if(i<24 && finish==0f && players.any{it.held}) {
-                    val r=.123f+.013f*sin(t*7)
-                    e.pose(target+offset(r*cos(q*110/24),r*sin(q*110/24),.21f,angle),1.78f)
-                    return@forEachIndexed
-                }
-                val heart=center!!+offset(.52f*sin(q)*sin(q)*sin(q),.41f+.031f*(13*cos(q)-5*cos(2*q)-2*cos(3*q)-cos(4*q)),-1.8f,baseYaw)
-                val flash=if(t-hit<1.15f && combo>0)sin(PI.toFloat()*(t-hit)/1.15f) else 0f
-                val spark=burst+offset(cos(q)*.65f,sin(q)*.65f,.4f*sin(5*q),angle)
-                val point=if(i%3!=0 && flash>0) Vector3.lerp(trail,spark,flash) else trail
-                e.pose(Vector3.lerp(point,heart,finish),1.04f+.7f*sin(i*37f+4*t)+flash*2+1.25f*finish)
+        var again=0f
+        if(round.finished && t-finalAt>=1.8f) {
+            // Either hand can restart. A fresh open -> sustained pinch is required.
+            for(i in 0..1) {
+                val pose=if(i==0)data?.left else data?.right
+                val value=pinch[i]?.takeIf { pose!=null && Vector3.distance(it.pinchPose.position,eye)<1.35f }?.pinchValue
+                again=max(again,replay[i].progress(t,value))
+            }
+            if(again>=1f) {
+                sound?.release()
+                sound=null
+                restart()
+                return
+            }
+            if(again>0f)for(i in 0..31) {
+                val q=TAU*i/32
+                dots[i].pose(eye+offset(.065f*sin(q),-.04f+.065f*cos(q),-.65f),if(i<again*32)1.2f else .34f)
             }
         }
-        if(elapsed>ROUND+5f) {
-            best=max(best,score)
-            context.getSharedPreferences("whale",0).edit().putInt("best",best).apply()
-            Log.i(TAG,"Round over feeds=$feeds score=$score")
-            sound?.release()
-            sound=null
-            ready=false
-            starts.fill(null)
-            focus=-1f
-            opened=-1f
-            unlock.fill(-1f)
-            feeds=0
-            begin=-1f
-            ended=false
-            center=eye
-            baseYaw=yaw
+        val hint=when {
+            round.finished && round.crowned && t-finalAt<1.8f -> "北辰星冠   ·   五件礼物全点亮"
+            round.finished && t-finalAt<1.8f -> "点亮 ${min(5,feeds)} / 5   ·   投喂 $feeds   ·   双星 ${round.pairs} 次"
+            ended && !round.finished -> "最后一颗星还在路上"
+            !active -> trackingHint
+            round.finished -> if(again>0f)"保持捏合，等光环亮满" else "张开任一只手，再捏住 1 秒重玩"
+            t<noticeUntil -> feedback
+            players.all{it.held} -> "左手 ${routeNames[players[0].route.ordinal]}    右手 ${routeNames[players[1].route.ordinal]}  ·  一起松手"
+            holder!=null -> aimRoute(holder)
+            t-bridgeAt<2.6f -> "三路全亮   ·   极光星桥 +300"
+            t-hit<1.23f -> text
+            feeds==0 && !players.any{it.flying} -> "捏住星星   ·   左抛列车，直抛星鲸，右抛金铃"
+            way.routes.visited==2 -> "再点亮一个新目标，架起星桥"
+            !way.routes.finale -> "左右移手切换光路，抬手松开"
+            feeds in 1..4 -> "下一份礼物  ·  "+gifts[feeds+1]
+            feeds>=5 && !round.crowned -> "神投或双星  ·  点亮星冠 ${round.fragments}/3"
+            else -> "列车连投提速  ·  双星敲铃加分"
         }
+        val stats=when {
+            round.finished -> "本局 $score    最佳 $best    星路 ${way.routes.visited}/3"
+            !round.started -> "星讯三路    ·    抓星开启 45 秒挑战"
+            else -> "第 ${round.wave(t)} 波    ${ceil(max(0f,ROUND-elapsed)).toInt()} 秒     $score 分    星路 ${way.routes.visited}/3"
+        }
+        label(hint,stats,min(feeds,5))
+        board.pose(eye+offset(0f,.635f,-1.47f),.96f,yaw*57.29578f)
+        val bank=6f*cos(swim*1.76f)
+        val heading=angle+.314f*sin(swim*.9f)
+        plume.pose(body+offset(.478f*scale,(.033f+.0084f*bank)*scale,-.218f*scale,heading),.32f+.11f*bounce,heading*57.29578f+9f*sin(t),bank+6f*sin(t*2))
+        val age=t-hit
+        if(combo>0 && age in 0f.. .62f && t-bridgeAt>2.6f) {
+            nova.pose(burst,.001f+.154f*sin(PI.toFloat()*age/.62f),angle*57.29578f,49f*age)
+        } else nova.hide()
+        routeFx(t,home,finish)
     }
     fun dispose() {
         sound?.release()
-        if(active) hands.stop()
+        runCatching { hands.stop() }
+        chimes?.release();chimes=null
         head.stop()
         roots.forEach { runCatching { it.destroy(true) } }
         roots.clear()
+        badgeTextures.forEach{it.close()};badgeTextures.clear()
+        boardTexture?.close()
+        boardTexture=null
     }
 }
