@@ -183,6 +183,7 @@ public static class ProjectBuilder
                 typeName.Contains("QuestSupport") ||
                 typeName.Contains("OculusTouch") ||
                 typeName.Contains("HandInteraction") ||
+                typeName.Contains("HandTracking") ||
                 typeName.Contains("PalmPose");
 
             if (shouldEnable && !feature.enabled)
