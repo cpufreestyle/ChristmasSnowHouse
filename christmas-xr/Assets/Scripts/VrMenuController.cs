@@ -65,14 +65,10 @@ public class VrMenuController : MonoBehaviour
         if (leftHand.isValid) leftHand.TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out leftPressed);
         if (rightHand.isValid) rightHand.TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out rightPressed);
 
-        var leftController = UnityEngine.InputSystem.XR.XRController.leftHand;
-        var rightController = UnityEngine.InputSystem.XR.XRController.rightHand;
-        bool leftIs = leftController?.secondaryButton?.isPressed ?? false;
-        bool rightIs = rightController?.secondaryButton?.isPressed ?? false;
-        if (leftIs && !leftPressed) Debug.Log("VR_MENU_BTN legacy=False inputSystem=True hand=Left");
-        if (rightIs && !rightPressed) Debug.Log("VR_MENU_BTN legacy=False inputSystem=True hand=Right");
-        leftPressed |= leftIs;
-        rightPressed |= rightIs;
+        if (leftPressed != _prevSecondaryLeft || rightPressed != _prevSecondaryRight)
+        {
+            Debug.Log($"VR_MENU_BUTTON left={leftPressed} right={rightPressed}");
+        }
 
         if ((leftPressed && !_prevSecondaryLeft) || (rightPressed && !_prevSecondaryRight))
         {

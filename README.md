@@ -24,7 +24,7 @@ PICO × TRAE「圣诞空间奇境」Vibe Coding 空间作品征集赛参赛作�
 | 形态 | **MR**：Volumetric WindowContainer，Shared Space，真实环境透出 | **VR**：纯色背景，全虚拟沉浸 |
 | 包名 | `com.trae.pico.christmas` | `com.trae.christmasxr` |
 | 产物 | `app-debug.apk`（约 52 MB，6 个 GLB 共约 17 MB） | `ChristmasSnowHouse.apk`（约 46 MB，6 个 FBX 共约 2.5 MB） |
-| 验证 | PICO 模拟器 BreathPlanet_AVD；6 个 GLB 已打入 APK | Quest 3 真机基础交互已验证；新版模型 / VR 菜单 / 手势与手柄拖动待复验 |
+| 验证 | PICO 模拟器 BreathPlanet_AVD；6 个 GLB 已打入 APK | Quest 3 真机复验通过（机甲朝向 / B/Y 菜单 / 捏合与手柄拖动）；圣诞树材质定稿 |
 
 ## 仓库结构
 
@@ -81,6 +81,7 @@ unzip -l app/build/outputs/apk/debug/app-debug.apk | grep "assets/models"
 ## 资产说明
 
 - 圣诞树与 6 个玩具均由 V2Fun 文生 3D API 生成。
+- 圣诞树材质定稿：Unity 侧统一为 `Unlit/Texture` + 原色贴图（轻微提亮 1.02），忽略场景光照；离线按 Unlit 渲染核验，与扁平卡通场景一致，不再采用重生成备选方案。
 - 首版玩具模型经离线渲染确认是坏网格（碎片状），已废弃；新版 6 个完整机甲重新生成并逐个渲染检查通过。
 - 玩具在 Blender 中抽减到约 4000 面，贴图压缩到 1024px；PICO 侧 6 个 GLB 保留贴图，共约 17 MB。
 - Unity 侧导出 FBX，6 个模型共约 2.5 MB；运行时用对应礼物色的亮色 Unlit 材质覆盖，并面向头显当前位置。
@@ -89,9 +90,10 @@ unzip -l app/build/outputs/apk/debug/app-debug.apk | grep "assets/models"
 ## 当前验证状态
 
 - PICO Spatial 版：PICO 模拟器已跑通；APK 中 6 个 GLB 打包确认通过。
-- Unity / Quest 3 版：基础交互已真机验证；首版坏网格已废弃，新版 6 个完整机甲已替换并构建部署。菜单 B/Y 已改为 OpenXR 手柄按键，手势/手柄拖动修复版已通过无线 ADB 部署，当前复验中。
-- 待复验：Quest 3 上确认新版机甲外观、朝向、颜色与盒子附近位置；按手柄 B / Y 打开 VR 菜单并确认继续 / 重开 / 退出；拆出玩具后用拇指 + 食指捏合，或用手柄握持 / 扳机拖动，确认日志出现 `HAND_DRAG_READY` / `HAND_DRAG_START` / `HAND_DRAG_END`。
-- 待办：连接 PICO 真机后验证 Spatial 版玩具加载与弹出动画；补录演示视频；上架 PICO Vibe Lab。
+- Unity / Quest 3 版：2026-12-15 真机复验通过——机甲朝向、手柄 B / Y 菜单开关、拇指 + 食指捏合与手柄握持 / 扳机拖动均正常，缩放已修正。
+- 圣诞树材质已定稿：`Unlit/Texture` 原色贴图，离线渲染核验通过，与场景平涂风格一致。
+- 已知遗留：6 个机甲模型在真机上呈单色，需后续修复材质以还原礼物色。
+- 待办：连接 PICO 真机后验证 Spatial 版玩具加载与弹出动画；补录作品演示视频（作品页版 + 社媒竖版）；上架 PICO Vibe Lab。
 
 ## 安全提醒
 
