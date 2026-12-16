@@ -83,7 +83,7 @@ public static class ProjectBuilder
         var shaders = serialized.FindProperty("m_AlwaysIncludedShaders");
         if (shaders == null) return;
 
-        string[] required = { "Standard", "Unlit/Color", "Particles/Standard Unlit", "Sprites/Default" };
+        string[] required = { "Standard", "Unlit/Color", "Unlit/Texture", "Particles/Standard Unlit", "Sprites/Default" };
         foreach (string shaderName in required)
         {
             Shader shader = Shader.Find(shaderName);
