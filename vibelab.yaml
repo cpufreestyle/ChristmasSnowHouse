@@ -4,20 +4,23 @@
 app:
   # Optional: auto-filled by `add` (positive integer App ID when bound to an existing app)
   # Required, max 50 characters
+  id: "7719745157557551144"
   name: "圣诞雪屋：星鲸奇遇"
   # Required, max 80 characters
-  slogan: "在真实房间里拆开圣诞礼物，唤醒复古机甲与星鲸。"
+  slogan: "在真实房间里拆开圣诞礼物，唤醒星鲸与午夜玩具奇境。"
   # Required, max 1000 characters
   description: |
-    一棵悬浮在真实房间里的微缩圣诞雪屋，树下围着六个礼物盒。注视或点按礼物即可拆开，弹出 80 年代复古机甲玩具，并浮出一句圣诞祝福；拆出的玩具会放大并缓慢旋转，可继续收集祝福与心愿。
+    在真实的房间里拆开一只红色圣诞礼盒——彩带与雪花散开，星鲸从盒中跃出，带你进入「午夜玩具奇境」。
 
-    · MR 虚实同框：基于 PICO Spatial SDK 的体积窗口，真实环境透出，雪屋悬浮在空间中
-    · 无手柄主交互：注视约 0.9 秒或点按拆礼物，支持手部追踪
-    · 六个礼物彩蛋：每个礼物盒各藏一个复古机甲玩具
-    · 沉静式界面：半透明 HUD 与不打断式面板，安静飘雪
-    · 星鲸奇遇：与星鲸互动，投星触发圆环与巡游
+    这是一款基于 PICO Spatial SDK 的 MR 手势休闲游戏：礼盒与星鲸悬浮在你的客厅里，真实环境透出，双手就是手柄。
 
-    适合安静的夜晚，体验几分钟的节日仪式感。
+    · 拆开礼物：注视红色大礼盒，双手捏住两侧金环向外拉，礼盒开启，星鲸巡游登场
+    · 星讯三路：捏住悬浮的金星抬手松开，左抛列车、直抛星鲸、右抛金铃，三路对应不同奖励
+    · 双星合击：双手可同时抓星投掷，命中同一目标触发连击加分；首次抓星会开启 45 秒挑战
+    · 唤醒伙伴：持续投喂点亮星路，唤醒雪屋、复古列车与发条机器人，架起极光星桥，点亮北辰星冠
+    · 沉静式 MR 界面：半透明悬浮 HUD、轻微粒子飘雪与合成背景音乐，不打断沉浸感
+
+    适合睡前几分钟，在客厅里和星鲸玩一场安静的投星游戏。
   # Required, select exactly 1 preset content tag key (avoid vibelab_server_all_apps_type_other when a specific tag applies):
   #   - vibelab_server_vibe_app_tag_utility (实用工具)
   #   - vibelab_server_vibe_app_tag_productivity (办公效率)
@@ -52,21 +55,23 @@ app:
 
 version:
   # Required, max 50 characters (e.g. "1.0.0")
-  name: "1.2.0"
+  name: "1.2"
   # Required, max 1000 characters
   notes: |
-    首个 Vibe Lab 上架版本：
-    - 新增专属圣诞雪屋应用图标
-    - MR 圣诞雪屋场景：注视或点按拆礼物，弹出 6 个复古机甲玩具
-    - 星鲸奇遇与投星反馈
-    - 沉静式 HUD、祝福浮字与心愿单
+    1.2 上架版本：
+    - 全新专属应用图标：星鲸、雪屋与圣诞树
+    - 「午夜玩具奇境」MR 场景：在真实房间里拆开礼盒，迎出星鲸
+    - 星讯三路投星玩法：左抛列车、直抛星鲸、右抛金铃，双星合击加分
+    - 45 秒挑战与连击反馈：唤醒雪屋、复古列车与发条机器人，架起极光星桥
+    - 沉静式悬浮 HUD 与合成背景音乐
   # Optional: contact email, max 155 bytes
   contact_email: ""
   # Optional: review notes, max 1000 characters
   review_notes: |
-    MR 应用：使用 PICO Spatial SDK 的 Shared Space / 体积窗口，真实环境透出。
-    需要手部追踪权限（com.picovr.permission.HAND_TRACKING）。
-    主交互为注视约 0.9 秒或点按礼物拆开，建议横屏体验。
+    MR 应用：基于 PICO Spatial SDK 的体积窗口，真实环境透出，建议横屏体验。
+    需要手部追踪权限（com.picovr.permission.HAND_TRACKING），首次启动请允许「手势实时追踪」。
+    玩法：注视红色大礼盒，双手捏住两侧金环向外拉即可开盒；随后捏住悬浮金星抬手松开投掷，左抛列车、直抛星鲸、右抛金铃。首次抓星开启 45 秒挑战，支持双手同时投掷。
+    应用内不涉及账号登录或付费。
 
 build:
   # Required: https://github.com/<owner>/<repo>
