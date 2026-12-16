@@ -320,7 +320,9 @@ public class ChristmasWorld : MonoBehaviour
         var canvasObject = new GameObject(name);
         canvasObject.transform.position = position;
         canvasObject.transform.rotation = rotation;
-        canvasObject.transform.localScale = Vector3.one * 0.001f;
+        // The canvas is yawed 180 degrees to face the viewer, which mirrors its text;
+        // flipping the X scale keeps the wording readable from the headset position.
+        canvasObject.transform.localScale = new Vector3(-0.001f, 0.001f, 0.001f);
 
         var canvas = canvasObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
