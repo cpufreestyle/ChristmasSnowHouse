@@ -55,15 +55,14 @@ app:
 
 version:
   # Required, max 50 characters (e.g. "1.0.0")
-  name: "1.2"
+  name: "1.3"
   # Required, max 1000 characters
   notes: |
-    1.2 上架版本：
-    - 全新专属应用图标：星鲸、雪屋与圣诞树
-    - 「午夜玩具奇境」MR 场景：在真实房间里拆开礼盒，迎出星鲸
-    - 星讯三路投星玩法：左抛列车、直抛星鲸、右抛金铃，双星合击加分
-    - 45 秒挑战与连击反馈：唤醒雪屋、复古列车与发条机器人，架起极光星桥
-    - 沉静式悬浮 HUD 与合成背景音乐
+    1.3 更新：
+    - 星鲸摆尾动画更稳定：发条机器人移至轨道外侧，鲸背不再被遮挡
+    - 冬夜光影全面升级：冷月光与暖窗光叠加，金属质感反射
+    - 新增指尖星尘：抓星投掷时指尖飘出细碎星光
+    - 修复若干细节动画节奏
   # Optional: contact email, max 155 bytes
   contact_email: ""
   # Optional: review notes, max 1000 characters
