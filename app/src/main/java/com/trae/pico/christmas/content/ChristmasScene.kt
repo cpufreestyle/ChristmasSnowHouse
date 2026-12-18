@@ -620,6 +620,13 @@ class ChristmasScene(private val context:android.content.Context) {
         replay=Array(2){ReplayLatch()}
         players.forEach { it.held=false;it.closed=false;it.flying=false;it.requireOpen=false;it.launch=-10f }
     }
+    private fun openGift(t:Float) {
+        opened=t
+        starts.fill(null)
+        sound?.release()
+        sound=android.media.MediaPlayer.create(context,com.trae.pico.christmas.R.raw.stardust)
+        sound?.apply { isLooping=true;setVolume(.57f,.57f);start();Log.i(TAG,"Music Stardust duration=$duration") }
+    }
     private fun input(i:Int,g:Catcher,pinch:HandPinch?,pose:HandPose?,t:Float) {
         val side=2*i-1
         val wave=round.wave(t).toFloat()
@@ -733,12 +740,23 @@ class ChristmasScene(private val context:android.content.Context) {
         var spread=0f
         var caught=0
         if(opened<0f && ready){
+            run {
+                val giftCenter=home+offset(0f,-.04f,-.67f,baseYaw)
+                for(hand in pinch){
+                    val fp=hand?.pinchPose?.position ?: continue
+                    if(Vector3.distance(giftCenter,fp)<=.21f){
+                        openGift(t)
+                        Log.i(TAG,"Gift touched to open")
+                        break
+                    }
+                }
+            }
             for(i in 0..1){
                 val hand=pinch[i]
                 val side=2*i-1
                 val handle=home+offset(.082f*side,.062f,-.54f,baseYaw)
                 if(hand==null || hand.pinchValue<.32f)starts[i]=null
-                else if(starts[i]==null && hand.pinchValue>.66f && Vector3.distance(handle,hand.pinchPose.position)<.16f)starts[i]=hand.pinchPose.position
+                else if(starts[i]==null && hand.pinchValue>.66f && Vector3.distance(handle,hand.pinchPose.position)<=.19f)starts[i]=hand.pinchPose.position
                 val origin=starts[i]
                 if(origin!=null && hand!=null){
                     caught++
@@ -746,10 +764,8 @@ class ChristmasScene(private val context:android.content.Context) {
                 }
             }
             if(caught==2 && spread>.119f){
-                opened=t
+                openGift(t)
                 Log.i(TAG,"Ribbon pulled spread=$spread")
-                sound=android.media.MediaPlayer.create(context,com.trae.pico.christmas.R.raw.stardust)
-                sound?.apply { isLooping=true;setVolume(.57f,.57f);start();Log.i(TAG,"Music Stardust duration=$duration") }
             }
         }
         teach.forEach { it.hide() }
