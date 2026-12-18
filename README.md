@@ -1,5 +1,7 @@
 # 圣诞雪屋 · Christmas Snow House
 
+[星鲸完整演示版 · 构建、投星板与录制说明](docs/PICO-STAR-DEMO.md)（可选参数 `-PstarDemo=true`，默认仍为三路投星）
+
 PICO × TRAE「圣诞空间奇境」Vibe Coding 空间作品征集赛参赛作品。
 
 一棵悬浮在真实房间里的微缩圣诞树，树下围着六个礼物盒。注视或点按礼物即可拆开，弹出 80 年代复古机甲玩具，并浮出一句圣诞祝福。主参赛包为 **MR**，扩展包为 **VR**。
@@ -13,16 +15,16 @@ PICO × TRAE「圣诞空间奇境」Vibe Coding 空间作品征集赛参赛作�
 - **沉静感优先**：半透明 HUD、场景内反馈、不打断式面板；Unity 扩展包使用三层粒子增强飘雪。
 - **双端一致**：同一套礼物布局、六句祝福和交互节奏，分别用 PICO Spatial SDK 与 Unity OpenXR 实现。
 
-## 双端结构
+## 姊妹仓库（Unity / Tuanjie VR 扩展包）
 
-| | 主参赛包 | 扩展包 |
-| --- | --- | --- |
-| 目录 | `app/` | `christmas-xr/` |
-| 技术 | PICO Spatial SDK 6.3.4（Kotlin + Compose + Spatial ECS） | Unity OpenXR 1.14.0 / Tuanjie 2022.3.62t15（C#） |
-| 形态 | **MR**：Volumetric WindowContainer，Shared Space，真实环境透出 | **VR**：纯色背景，全虚拟沉浸 |
-| 包名 | `com.trae.pico.christmas` | `com.trae.christmasxr` |
-| 产物 | `app-debug.apk`（约 52 MB，6 个 GLB 共约 17 MB） | `ChristmasSnowHouse.apk`（约 46 MB，6 个 FBX 共约 2.5 MB） |
-| 验证 | PICO 模拟器 BreathPlanet_AVD；6 个 GLB 已打入 APK | Quest 3 真机基础交互已验证；新版模型 / VR 菜单 / 手势与手柄拖动待复验 |
+Unity OpenXR 扩展包已拆分为独立仓库，与本仓库无共享源码，各自独立迭代：
+
+- 仓库：https://github.com/cpufreestyle/ChristmasSnowHouse-UnityOpenXR
+- 形态：**VR**，纯色背景全虚拟沉浸；包名 `com.trae.christmasxr`
+- 技术：Unity OpenXR 1.14.0 / Tuanjie 2022.3.62t15（C#），面向 Quest 3 等 OpenXR 头显
+- 验证：Quest 3 真机复验通过（B/Y 菜单、捏合与手柄拖动、多轴旋转、松手泊车）
+
+> 旧路径 `christmas-xr/` 已于 2026-12-16 移出本仓库，统一到上述独立仓库维护。
 
 ## 仓库结构
 
@@ -35,14 +37,10 @@ PICO × TRAE「圣诞空间奇境」Vibe Coding 空间作品征集赛参赛作�
 │   │   └── content/HomeVolume.kt          # HUD、玩法说明、心愿单
 │   ├── src/main/assets/models/            # 6 个玩具 GLB
 │   └── src/main/AndroidManifest.xml       # Volumetric WindowContainer 配置
-├── christmas-xr/                         # Unity OpenXR 扩展包（VR）
-│   ├── Assets/Scripts/                    # 运行时脚本（含 VR 菜单与捏合拖动）
-│   ├── Assets/Editor/                     # 批处理构建与清单注入
-│   ├── Assets/Resources/Toys/             # 6 个玩具 FBX
-│   ├── Assets/Resources/                  # AI 圣诞树模型
-│   └── Assets/link.xml                    # IL2CPP 裁剪保护
 └── 圣诞雪屋-策划书.md                     # 完整策划案、报名信息与风险待办
 ```
+
+其余目录（`art/`、`demo/`、`docs/`、`scripts/`、`store_assets/`、`tools/`、`web/`）为赛事物料、演示与辅助脚本，不参与 APK 构建。
 
 ## 构建
 
@@ -63,22 +61,12 @@ unzip -l app/build/outputs/apk/debug/app-debug.apk | grep "assets/models"
 
 ### Unity / Tuanjie VR 扩展包
 
-使用本机 Tuanjie 批处理构建：
-
-```bash
-"/Applications/Tuanjie/Hub/Editor/2022.3.62t15/Tuanjie.app/Contents/MacOS/Tuanjie" \
-  -batchmode -quit \
-  -projectPath christmas-xr \
-  -buildTarget Android \
-  -executeMethod ProjectBuilder.ConfigureAndBuild \
-  -logFile /tmp/christmas-xr-build.log
-```
-
-产物：`christmas-xr/Builds/ChristmasSnowHouse.apk`
+扩展包已迁至独立仓库，构建与部署说明见 https://github.com/cpufreestyle/ChristmasSnowHouse-UnityOpenXR ，此处不再保留构建说明。
 
 ## 资产说明
 
 - 圣诞树与 6 个玩具均由 V2Fun 文生 3D API 生成。
+- 圣诞树材质定稿：Unity 侧统一为 `Unlit/Texture` + 原色贴图（轻微提亮 1.02），忽略场景光照；离线按 Unlit 渲染核验，与扁平卡通场景一致，不再采用重生成备选方案。
 - 首版玩具模型经离线渲染确认是坏网格（碎片状），已废弃；新版 6 个完整机甲重新生成并逐个渲染检查通过。
 - 玩具在 Blender 中抽减到约 4000 面，贴图压缩到 1024px；PICO 侧 6 个 GLB 保留贴图，共约 17 MB。
 - Unity 侧导出 FBX，6 个模型共约 2.5 MB；运行时用对应礼物色的亮色 Unlit 材质覆盖，并面向头显当前位置。
@@ -86,10 +74,13 @@ unzip -l app/build/outputs/apk/debug/app-debug.apk | grep "assets/models"
 
 ## 当前验证状态
 
-- PICO Spatial 版：PICO 模拟器已跑通；APK 中 6 个 GLB 打包确认通过。
-- Unity / Quest 3 版：基础交互已真机验证；首版坏网格已废弃，新版 6 个完整机甲已替换并构建部署。菜单 B/Y 已改为 OpenXR 手柄按键，手势/手柄拖动修复版已通过无线 ADB 部署，当前复验中。
-- 待复验：Quest 3 上确认新版机甲外观、朝向、颜色与盒子附近位置；按手柄 B / Y 打开 VR 菜单并确认继续 / 重开 / 退出；拆出玩具后用拇指 + 食指捏合，或用手柄握持 / 扳机拖动，确认日志出现 `HAND_DRAG_READY` / `HAND_DRAG_START` / `HAND_DRAG_END`。
-- 待办：连接 PICO 真机后验证 Spatial 版玩具加载与弹出动画；补录演示视频；上架 PICO Vibe Lab。
+最近更新：2026-12-16。
+
+- PICO Spatial 版：PICO 模拟器已跑通；APK 中 6 个 GLB 打包确认通过。真机透视、手势精度和性能仍待验证。
+- Unity / Quest 3 版：已拆分至独立仓库，最新状态见其 README；2026-12-15 真机复验通过（B/Y 菜单、捏合与手柄拖动、多轴旋转、松手泊车）。
+- 圣诞树材质已定稿：`Unlit/Texture` 原色贴图，离线渲染核验通过，与场景平涂风格一致。
+- 已知遗留（本仓库 / Spatial 版）：6 个机甲模型在真机上呈单色，需后续修复材质以还原礼物色。
+- 待办（本仓库）：连接 PICO 真机后验证 Spatial 版玩具加载与弹出动画；补录作品演示视频（作品页版 + 社媒竖版）；上架 PICO Vibe Lab。
 
 ## 安全提醒
 
@@ -99,7 +90,8 @@ unzip -l app/build/outputs/apk/debug/app-debug.apk | grep "assets/models"
 
 - 赛事：PICO × TRAE「圣诞空间奇境」Vibe Coding 空间作品征集赛
 - 话题：`#PICO×TRAE 圣诞空间奇境#`
-- 主仓库：https://github.com/cpufreestyle/ChristmasSnowHouse
+- 主仓库：https://github.com/cpufreestyle/ChristmasSnowHouse-PicoSpatial
+- VR 扩展包（独立仓库）：https://github.com/cpufreestyle/ChristmasSnowHouse-UnityOpenXR
 - 详细策划：[圣诞雪屋-策划书.md](./圣诞雪屋-策划书.md)
 
 ---
@@ -145,4 +137,4 @@ python -X utf8 scripts/bundle-forge.py
 
 ## 验证范围
 
-PICO 版已在模拟器测试。真机透视、手势精度和性能仍需验证。轨道阴影与车灯是虚拟效果，未实现真实家具的扫描与遮挡。本次改动不涉及 christmas-xr 下的 Unity 工程。
+PICO 版已在模拟器测试。真机透视、手势精度和性能仍需验证。轨道阴影与车灯是虚拟效果，未实现真实家具的扫描与遮挡。Unity VR 扩展包已拆分至独立仓库 ChristmasSnowHouse-UnityOpenXR，本仓库不再包含该工程。

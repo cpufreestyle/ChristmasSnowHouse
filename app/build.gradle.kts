@@ -4,7 +4,21 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val starDemo = providers.gradleProperty("starDemo").orNull == "true"
+
 android {
+    // Keep the competition build and its assets unchanged unless explicitly opted in.
+    sourceSets.getByName("main").java.srcDir(if (starDemo) "src/starDemo/java" else "src/routes/java")
+    if (starDemo) {
+        // Build-type overlays take priority over main's materials and models.
+        for (name in listOf("debug", "release")) {
+            sourceSets.getByName(name).assets.srcDir("src/starDemo/assets")
+        }
+        sourceSets.getByName("debug").apply {
+            java.srcDir("src/starDemoDebug/java")
+            manifest.srcFile("src/starDemoDebug/AndroidManifest.xml")
+        }
+    }
     namespace = "com.trae.pico.christmas"
     compileSdk = 35
 
@@ -24,7 +38,8 @@ android {
 
     buildTypes {
         debug {
-            if (providers.gradleProperty("routesPreview").orNull == "true") applicationIdSuffix = ".routes"
+            if (starDemo) applicationIdSuffix = ".demo"
+            else if (providers.gradleProperty("routesPreview").orNull == "true") applicationIdSuffix = ".routes"
         }
         release {
             isMinifyEnabled = false

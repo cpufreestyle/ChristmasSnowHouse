@@ -1,0 +1,12 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Head,Microsoft YaHei,79,&H00F0FAFF,&H000000FF,&H70201000,&H80221006,-1,0,0,0,100,100,4,0,1,2,4,8,20,20,248,1
+Style: Small,Microsoft YaHei,32,&H0099DBFF,&H000000FF,&H60241001,&H80221006,0,0,0,0,100,100,5,0,1,2,2,8,30,30,123,1
+Style: Note,Microsoft YaHei,51,&H00BEECFF,&H000000FF,&H70201000,&H80221006,-1,0,0,0,100,100,2,0,1,2,3,2,30,30,254,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

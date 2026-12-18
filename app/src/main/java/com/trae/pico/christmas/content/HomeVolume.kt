@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeVolume() {
     val context = LocalContext.current
-    val scene = remember { ChristmasScene(context) }
+    val scene = remember { ActiveScene(context) }
     val scope = rememberCoroutineScope()
     DisposableEffect(scene) { onDispose { scene.dispose() } }
     SpatialView(modifier=Modifier.fillMaxSize(), initial={ content,_ ->

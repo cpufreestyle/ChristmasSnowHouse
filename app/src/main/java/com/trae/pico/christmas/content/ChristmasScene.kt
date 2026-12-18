@@ -21,11 +21,11 @@ private fun ease(x:Float):Float {
     val t=x.coerceIn(0f,1f)
     return t*t*(3-2*t)
 }
-private fun Entity.pose(p:Vector3, scale:Float=1f, yaw:Float=0f, tilt:Float=0f) {
+private fun Entity.pose(p:Vector3, scale:Float=1f, yaw:Float=0f, tilt:Float=0f, pitch:Float=0f) {
     components[TransformComponent::class.java]?.apply {
         setPosition(p)
         setScaleVector(Vector3(scale,scale,scale))
-        setEulerAngles(EulerAngles(0f,yaw,tilt))
+        setEulerAngles(EulerAngles(pitch,yaw,tilt))
     }
 }
 private fun Entity.hide() = pose(Vector3(0f,-10f,0f),.001f)
@@ -90,7 +90,6 @@ private class Catcher(val star:Entity,val tips:List<Entity>,val halos:List<Entit
 class ChristmasScene(private val context:android.content.Context) {
     private val boxes=mutableListOf<Pair<Entity,Entity>>()
     private lateinit var robot:Entity
-    private lateinit var pieces:List<Entity>
     private lateinit var fountain:Entity
     private lateinit var shadow:Entity
     private lateinit var carriageShadow:Entity
@@ -99,7 +98,7 @@ class ChristmasScene(private val context:android.content.Context) {
     private lateinit var keyLight:Entity
     private lateinit var pool:Entity
     private lateinit var lamp:Entity
-    private lateinit var forge:Entity
+    private lateinit var robotHalo:Entity
     private var swimController:com.pico.spatial.core.ecs.animation.AnimationPlaybackController?=null
     private var lastCheck=-10f
     private lateinit var train:Entity
@@ -128,30 +127,17 @@ class ChristmasScene(private val context:android.content.Context) {
         lamp.pose(spot+offset(.204f*track*cos(theta),.011f,-.204f*track*sin(theta),a),max(.001f,.213f*track*(1f+surge)),deg)
         val ageBot=if(unlock[4]<0f)-1f else t-unlock[4]
         if(ageBot<0f){
-            robot.hide();forge.hide();shadow.hide()
+            robot.hide();robotHalo.hide();shadow.hide()
         } else {
-            val fly=ease(ageBot/1.63f)
-            val land=ease((ageBot-5.44f)/1.12f)
-            val float=sin(t*4f)
-            val dock=base+offset(-.66f,.014f,.25f,a)
-            val middle=home+offset(-.29f,-.407f+.017f*float,-1.72f,a)
-            val point=Vector3.lerp(Vector3.lerp(base+offset(.29f,0f,.365f,a),middle,fly),dock,land)
-            val size=(.49f-.108f*land)*ease(ageBot/.68f)
-            val wobble=sin(t*2f)
-            robot.pose(point,max(.001f,size),deg+land*22f+(10f-7f*land)*wobble,land*(1-land)*7f*float)
-            shadow.pose(dock-Vector3.UP*.003f,max(.001f,.205f*land),deg)
-            forge.pose(point+offset(0f,size*.49f,-.19f,a),max(.001f,size*2.39f*(1-land)),deg,ageBot*73f)
-            pieces.forEachIndexed { i,part ->
-                val thetaPart=i*2.4f+ageBot*1.9f
-                val order=when(i){0->0;1->8;8->1;else->i}
-                val phase=(ageBot-1.46f-order*.298f)/.68f
-                val free=1-ease(phase)
-                val r=(if(i==0).24f else .79f)*free
-                val lift=when(i){1->.77f;6,7->.11f;else->.41f}
-                val bounce=if(phase in 1f..1.4f).039f*sin((phase-1)*7.854f) else 0f
-                val scalePart=1-.28f*free
-                part.pose(Vector3(r*cos(thetaPart),r*sin(thetaPart)*.72f+lift*(1-scalePart)+bounce,.32f*free*sin(thetaPart*2)),scalePart,free*(180f+95f*i),free*38f*cos(thetaPart))
-            }
+            // Keep the whole toy outside the 0.89 m rail, below the return flight.
+            val dock=base+offset(-.713f,-.065f,.79f,a)
+            val u=(ageBot/.6f).coerceIn(0f,1f)-1f
+            val pop=1f+2.7f*u*u*u+1.7f*u*u
+            robot.pose(dock,max(.001f,.30f*pop),deg+29f+3f*sin(t*2f))
+            shadow.pose(dock-Vector3.UP*.003f,max(.001f,.18f*pop),deg)
+            val pulse=ease(ageBot/.29f)*(1f-ease((ageBot-.52f)/.55f))
+            if(pulse<=0f)robotHalo.hide()
+            else robotHalo.pose(dock+offset(-.056f,.103f,-.111f,a),.30f*pulse,deg+33f,pitch=68f)
         }
         val flare=ease((age-.15f)/.65f)*(1-ease((age-1.03f)/1.24f))
         fountain.pose(home+offset(0f,-.076f-.171f*ease(age/.89f),-.831f,a),max(.001f,flare*.74f),deg+age*22f)
@@ -524,13 +510,11 @@ class ChristmasScene(private val context:android.content.Context) {
         repeat(6){ boxes.add(attach(model("parcel")) to attach(model("bow"))) }
         rail=attach(model("rail"))
         robot=attach(model("clockwork"))
-        pieces=(0..8).mapNotNull { robot.findEntity("Tin$it") }
-        Log.i(TAG,"Found parts="+pieces.size)
         pool=attach(model("pool"))
         shadow=attach(model("contact"))
         carriageShadow=attach(model("contact"))
         lamp=attach(model("lamp"))
-        forge=attach(model("forge"))
+        robotHalo=attach(model("robotHalo"))
         fountain=attach(model("streamers"))
         train=attach(model("train"))
         val pin=MeshResource.createSphere(.004f)
@@ -569,7 +553,9 @@ class ChristmasScene(private val context:android.content.Context) {
         best=context.getSharedPreferences("whale",0).getInt("best",0)
         val clips=rig.getAnimationResources()
         Log.i(TAG,"Whale clips="+clips.size)
-        clips.firstOrNull()?.let { swimController=rig.playAnimation(it.repeat(9999)) }
+        val stroke=clips.firstOrNull { it.getName()=="Swim" } ?: clips.singleOrNull()
+        if(stroke!=null) swimController=rig.playAnimation(stroke.repeat(9999))
+        else Log.e(TAG,"Missing Swim clip in leviathan.glb")
         Log.i(TAG,"Ready hand hunt")
     }
     private fun offset(x:Float,y:Float,z:Float,a:Float=yaw)=

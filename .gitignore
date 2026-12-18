@@ -53,3 +53,9 @@ christmas-xr/*.user
 __pycache__/
 .env
 .env.*
+
+# Optional V2Fun job state and high-poly source
+/art/gift-v2/task.id
+/art/gift-v2/gift.glb
+.vibelab/
+/assets/
