@@ -1,8 +1,10 @@
 # 圣诞雪屋 · Christmas Snow House
 
+**A miniature Christmas tree floating in your real room — gaze at a gift to unwrap it and pop out a retro 80s mecha toy.** PICO Spatial SDK (Kotlin) MR app; already live on PICO Vibe Lab. Fully open source and hackable.
+
 [星鲸完整演示版 · 构建、投星板与录制说明](docs/PICO-STAR-DEMO.md)（可选参数 `-PstarDemo=true`，默认仍为三路投星）
 
-PICO × TRAE「圣诞空间奇境」Vibe Coding 空间作品征集赛参赛作品。
+PICO × TRAE「圣诞空间奇境」Vibe Coding 空间作品征集赛参赛作品；亦提交 PICO Space Program 2026（Spatial 空间应用赛道）。
 
 一棵悬浮在真实房间里的微缩圣诞树，树下围着六个礼物盒。注视或点按礼物即可拆开，弹出 80 年代复古机甲玩具，并浮出一句圣诞祝福。主参赛包为 **MR**，扩展包为 **VR**。
 
@@ -46,18 +48,31 @@ Unity OpenXR 扩展包已拆分为独立仓库，与本仓库无共享源码，�
 
 ### PICO Spatial 主包
 
+环境要求：Android Studio（含 Android SDK 33+）、JDK 17。克隆后无需额外配置即可构建：
+
 ```bash
-./gradlew compileDebugKotlin
-./gradlew assembleDebug
+git clone https://github.com/cpufreestyle/ChristmasSnowHouse-PicoSpatial.git
+cd ChristmasSnowHouse-PicoSpatial
+./gradlew assembleDebug          # 产物：app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk   # 安装到 PICO 设备
 ```
 
-产物：`app/build/outputs/apk/debug/app-debug.apk`
+星鲸演示模式构建：`./gradlew assembleDebug -PstarDemo=true`
 
 确认 GLB 已原样打入 APK：
 
 ```bash
 unzip -l app/build/outputs/apk/debug/app-debug.apk | grep "assets/models"
 ```
+
+### 二次开发指南
+
+仓库完全开源，核心逻辑集中在两个文件，改造成本低：
+
+- [ChristmasScene.kt](app/src/main/java/com/trae/pico/christmas/content/ChristmasScene.kt) — 场景搭建、礼物布局、雪花、玩具弹出动画、星鲸
+- [HomeVolume.kt](app/src/main/java/com/trae/pico/christmas/content/HomeVolume.kt) — HUD、玩法说明、心愿单
+
+替换礼物内容只需换掉 `app/src/main/assets/models/` 下的 6 个 GLB 并调整礼物色表；祝福语文案在 ChristmasScene.kt 中集中定义。欢迎基于本仓库做自己的节日空间作品。
 
 ### Unity / Tuanjie VR 扩展包
 
