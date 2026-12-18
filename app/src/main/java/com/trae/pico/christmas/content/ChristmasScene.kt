@@ -53,7 +53,7 @@ private object PeaceConfig {
 private const val GRAB_FACTOR=1.5f
 private const val RING_SCALE=.027f
 private const val STAR_SCALE=.047f
-private const val RING_RADIUS=RING_SCALE*1.65f*GRAB_FACTOR
+private const val RING_RADIUS=RING_SCALE*2.4f*GRAB_FACTOR
 private const val STAR_RADIUS=STAR_SCALE*.55f*GRAB_FACTOR
 private const val LIFT=.02f
 private const val FLIGHT=.66f
@@ -1887,13 +1887,13 @@ class ChristmasScene(private val context:android.content.Context) {
         val pinch=listOf(data?.leftPinch,data?.rightPinch)
         if(opened<0f && !ready){
             if(!facing)focus=-1f else if(focus<0f)focus=t
-            if(focus>=0f && t-focus>=2.45f)ready=true
+            if(focus>=0f && t-focus>=2.45f){ready=true;Log.i(TAG,"MusicBox halo ready")}
         }
         val fill=if(ready)1f else if(focus<0f)0f else ((t-focus)/2.45f).coerceIn(0f,1f)
         var spread=0f
         var caught=0
         if(opened<0f && ready && previewPull<0f){
-            if(shortTake){
+            run {
                 val giftCenter=home+offset(0f,-.04f+PeaceConfig.SCENE_HEIGHT_OFFSET,-.67f+PeaceConfig.SCENE_DISTANCE_OFFSET,baseYaw)
                 for(hand in pinch){
                     val fp=hand?.pinchPose?.position ?: continue
@@ -1910,7 +1910,10 @@ class ChristmasScene(private val context:android.content.Context) {
                 val side=2*i-1
                 val handle=home+offset(.082f*side,.062f,-.54f,baseYaw)
                 if(hand==null || hand.pinchValue<.32f)starts[i]=null
-                else if(starts[i]==null && hand.pinchValue>.66f && Vector3.distance(handle,hand.pinchPose.position)<=RING_RADIUS)starts[i]=hand.pinchPose.position
+                else if(starts[i]==null && hand.pinchValue>.66f && Vector3.distance(handle,hand.pinchPose.position)<=RING_RADIUS){
+                    starts[i]=hand.pinchPose.position
+                    Log.i(TAG,"Ribbon grab side=$i")
+                }
                 val origin=starts[i]
                 if(origin!=null && hand!=null){
                     caught++
